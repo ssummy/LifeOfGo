@@ -39,6 +39,7 @@ export class Renderer {
   private frame: Frame | null = null;
   private hover: Point | null = null;
   private downPoint: Point | null = null;
+  private lastMove: Point | null = null;
   private reducedMotion: boolean;
   private showPreview: boolean;
   private layout: Layout = computeLayout(1, 1, 1);
@@ -80,6 +81,12 @@ export class Renderer {
 
   setShowPreview(value: boolean): void {
     this.showPreview = value;
+    this.draw();
+  }
+
+  /** Highlights the last placement point with a ring; `null` clears it. */
+  setLastMove(point: Point | null): void {
+    this.lastMove = point;
     this.draw();
   }
 
@@ -193,6 +200,14 @@ export class Renderer {
       for (const s of this.frame.erasing) this.drawStone(s.point, s.cell, size, s.progress);
     } else if (this.showPreview) {
       this.drawPreview(board, size);
+    }
+    if (this.lastMove !== null && this.lastMove >= 0 && this.lastMove < board.length) {
+      const { x, y } = pointToPixel(layout, size, this.lastMove);
+      ctx.strokeStyle = '#d02020';
+      ctx.lineWidth = Math.max(2, layout.cell * 0.08);
+      ctx.beginPath();
+      ctx.arc(x, y, layout.cell * 0.5, 0, Math.PI * 2);
+      ctx.stroke();
     }
     this.drawStatus(width);
   }

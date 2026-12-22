@@ -1,0 +1,62 @@
+{
+  "formatVersion": 1,
+  "kind": "policy-value",
+  "player": "rl-bot",
+  "supportedSizes": [
+    19
+  ],
+  "weightsFile": "weights.bin",
+  "weightBytes": 315148,
+  "sha256": "9330b506b9ac4fb9fe047ad5bf5b89f69f43d3dddb864fce174320c44606115f",
+  "sizeCapBytes": 1048576,
+  "seed": 1,
+  "trainedAt": "2026-12-21T06:04:43.000Z",
+  "progress": {
+    "unit": "iteration",
+    "count": 100,
+    "trainingSeconds": 4323.625
+  },
+  "experimental": true,
+  "encodingVersion": "enc-v1",
+  "layers": [
+    {
+      "kind": "stem",
+      "kernel": 3,
+      "in": 9,
+      "out": 32
+    },
+    {
+      "kind": "res-block",
+      "kernel": 3,
+      "channels": 32
+    },
+    {
+      "kind": "res-block",
+      "kernel": 3,
+      "channels": 32
+    },
+    {
+      "kind": "res-block",
+      "kernel": 3,
+      "channels": 32
+    },
+    {
+      "kind": "res-block",
+      "kernel": 3,
+      "channels": 32
+    },
+    {
+      "kind": "policy-head",
+      "kernel": 1,
+      "in": 32
+    },
+    {
+      "kind": "value-head",
+      "in": 32,
+      "hidden": 32
+    }
+  ],
+  "policy": {
+    "passMinTurn": 60
+  }
+}

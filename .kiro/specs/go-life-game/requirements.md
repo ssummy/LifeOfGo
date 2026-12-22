@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Go-Life is a two-player web browser game that combines Go with Conway's Game of Life. Two players, Black and White, alternate turns on a square grid. In each turn the active player places a stone (or passes), Go captures of enemy groups are applied, and then one Life generation runs on the whole board. Life rules are inactive until a configurable activation turn (default 5), so the opening is plain Go. Stones can be removed by standard Go captures (4-neighbor liberties) and by Life rules (8-neighbor underpopulation and overpopulation). New stones can appear through Life births, which are team-specific. The winner is decided by area scoring with komi.
+Go-Life is a two-player web browser game that combines Go with Conway's Game of Life. Two players, Black and White, alternate turns on a square grid. In each turn the active player places a stone (or passes), Go captures of enemy groups are applied, and then one Life generation runs on the whole board. Life rules are inactive until a configurable activation turn (default 15), so the opening is plain Go. Stones can be removed by standard Go captures (4-neighbor liberties) and by Life rules (8-neighbor underpopulation and overpopulation). New stones can appear through Life births, which are team-specific. The winner is decided by area scoring with komi.
 
 The game supports three modes: two players on one device, one player against a computer opponent, and online play against another person using a room code. A single rules engine written in TypeScript is shared by the browser client, the computer opponent, and the online server.
 
@@ -29,7 +29,7 @@ Decisions made by the user are fixed in these requirements. Items marked **[ASSU
 - **Go_Capture**: Removal of every Stone of a Group that has zero Liberties.
 - **Life_Generation**: One simultaneous update of all Points using the Life_Rules.
 - **Life_Rules**: The birth, survival, underpopulation, and overcrowding rules defined in Requirement 4.
-- **Life_Activation_Turn**: The configurable Turn_Number from which Life_Generations run. The default value is 5.
+- **Life_Activation_Turn**: The configurable Turn_Number from which Life_Generations run. The default value is 15.
 - **Turn_Resolution**: The ordered sequence executed after a Placement or Pass, defined in Requirement 5.
 - **Area**: A connected region of Empty Points (connected through Orthogonal_Neighbors) whose bordering Stones are all of one Team.
 - **Score**: A Player's Stone count plus the count of Empty Points in that Player's Area, plus Komi for White.

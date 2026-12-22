@@ -6,13 +6,18 @@
   "workspaces": [
     "packages/engine",
     "packages/protocol",
+    "packages/learned",
     "packages/server",
-    "packages/client"
+    "packages/client",
+    "tools/training"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
+    "golden:check": "npm run golden:check -w @go-life/training",
+    "training:typecheck": "npm run typecheck -w @go-life/training",
+    "training:test": "npm run test -w @go-life/training",
     "lint": "eslint packages/engine"
   },
   "devDependencies": {

@@ -2,7 +2,10 @@ import { applyAction, legalMoves, newGame, parse, undo as undoSnapshots } from '
 import type { Action, GameConfig, GameState, Team, TurnTrace } from '@go-life/engine';
 import type { ServerMessage } from '@go-life/protocol';
 import { DEFAULT_BUDGET_MS } from '../ai/search';
-import type { AIRequest, AIResponse } from '../ai/search';
+import type { AIRequest, AIResponse, FallbackReport } from '../ai/search';
+import { DEFAULT_PLAYER } from '../ai/players';
+import { fallbackNotice, playerLabel } from '../ai/playerLabels';
+import type { PlayerId } from '../ai/players';
 import { LocalStore } from './LocalStore';
 
 export type GameMode = 'local' | 'single' | 'online';
@@ -45,6 +48,8 @@ export interface StartOptions {
   config?: Partial<GameConfig>;
   /** Human team in single-player mode. Default black. */
   humanTeam?: Team;
+  /** Computer opponent in single-player mode. Default UCT MCTS. */
+  opponent?: PlayerId;
 }
 
 const other = (t: Team): Team => (t === 'black' ? 'white' : 'black');
@@ -79,6 +84,7 @@ export class GameController {
   private state: GameState;
   private mode: GameMode = 'local';
   private humanTeam: Team = 'black';
+  private opponent: PlayerId = DEFAULT_PLAYER;
   private myTeam: Team | null = null;
   private snapshots: GameState[] = [];
   private aiToken = 0;
@@ -86,6 +92,8 @@ export class GameController {
   private ai: AIClient | null = null;
   private aiTimer: unknown = null;
   private disposed = false;
+  /** Fallback notices already shown in this game, keyed by player, reason and size. */
+  private fallbackSeen = new Set<string>();
 
   private readonly store: LocalStore;
   private readonly rng: () => number;
@@ -116,6 +124,10 @@ export class GameController {
   getMyTeam(): Team | null {
     return this.myTeam;
   }
+  /** The computer opponent in single-player mode. */
+  getOpponent(): PlayerId {
+    return this.opponent;
+  }
   isThinking(): boolean {
     return this.thinking;
   }
@@ -132,8 +144,10 @@ export class GameController {
   /** Starts a fresh game. Online games start when the server sends `start`. */
   startNew(o: StartOptions): void {
     this.cancelAI();
+    this.fallbackSeen.clear();
     this.mode = o.mode;
     this.humanTeam = o.humanTeam ?? 'black';
+    this.opponent = o.opponent ?? DEFAULT_PLAYER;
     this.snapshots = [];
     if (o.mode === 'online') {
       this.state = newGame(o.config);
@@ -156,14 +170,24 @@ export class GameController {
       return false;
     }
     this.cancelAI();
+    this.fallbackSeen.clear();
     this.mode = r.game.mode;
     this.humanTeam = r.game.humanTeam;
+    this.opponent = r.game.opponent ?? DEFAULT_PLAYER;
     this.myTeam = null;
     this.snapshots = [];
     this.state = r.game.state;
     this.emit({ type: 'state', state: this.state });
     this.afterChange();
     return true;
+  }
+
+  /**
+   * Stops any in-flight or scheduled AI work without changing state, mode,
+   * or the Local_Store (used when leaving a game, e.g. AI-vs-AI spectating).
+   */
+  suspend(): void {
+    this.cancelAI();
   }
 
   dispose(): void {
@@ -328,7 +352,9 @@ export class GameController {
 
   private save(): void {
     if (this.mode === 'online') return;
-    this.store.save({ state: this.state, mode: this.mode, humanTeam: this.humanTeam });
+    this.store.save({ state: this.state, mode: this.mode, humanTeam: this.humanTeam,
+      opponent: this.opponent,
+    });
   }
 
   private maybeRequestAI(): void {
@@ -339,20 +365,21 @@ export class GameController {
     this.setThinking(true);
 
     let settled = false;
-    const finish = (action: Action | null): void => {
+    const finish = (action: Action | null, fallback?: FallbackReport): void => {
       if (settled || token !== this.aiToken || this.disposed) return;
       settled = true;
       if (this.aiTimer !== null) this.clearTimer(this.aiTimer);
       this.aiTimer = null;
       this.setThinking(false);
+      this.noteFallback(fallback);
       this.applyComputer(snapshot, action);
     };
 
     this.aiTimer = this.setTimer(() => finish(null), this.timeoutMs);
     try {
       this.ai ??= (this.opts.createAI ?? createWorkerAI)();
-      this.ai.request({ state: snapshot, budgetMs: this.budgetMs }).then(
-        (res) => finish(res.action),
+      this.ai.request({ state: snapshot, budgetMs: this.budgetMs, player: this.opponent }).then(
+        (res) => finish(res.action, res.fallback),
         () => finish(null),
       );
     } catch {
@@ -365,7 +392,8 @@ export class GameController {
     if (this.state !== expected) return;
     let r = action && action.type !== 'resign' ? applyAction(expected, action) : null;
     if (!r || !r.ok) {
-      if (action) this.emit({ type: 'notice', message: 'Computer returned an unusable move.' });
+      if (action) this.emit({ type: 'notice', message: `${playerLabel(this.opponent)} returned an unusable move.`,
+        });
       const moves = legalMoves(expected);
       const fallback: Action =
         moves.length > 0
@@ -377,6 +405,15 @@ export class GameController {
     if (!r.ok) return;
     this.commit(expected, r.state, r.trace);
     this.afterChange();
+  }
+
+  /** Emits one notice per player, reason and size for each game. */
+  private noteFallback(f: FallbackReport | undefined): void {
+    if (!f) return;
+    const key = `${f.player}|${f.reason}|${f.size}`;
+    if (this.fallbackSeen.has(key)) return;
+    this.fallbackSeen.add(key);
+    this.emit({ type: 'notice', message: fallbackNotice(f.player, f.reason, f.size) });
   }
 
   private cancelAI(): void {

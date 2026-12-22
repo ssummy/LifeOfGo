@@ -10,8 +10,14 @@ import {
   rulesSummary,
 } from './format';
 import type { ConfigField, ConfigFormValues } from './format';
+import { MOVE_DELAYS_MS, controlsFor, moveView } from '../spectator/spectatorModel';
+import type { MoveDelay, Playback } from '../spectator/spectatorModel';
+import { DEFAULT_PLAYER, PLAYER_IDS, resolvePlayer } from '../ai/players';
+import { onPlayerLabelsChange, playerLabel, setupNote } from '../ai/playerLabels';
+import type { PlayerId } from '../ai/players';
+import type { SpectatorPlayers } from '../spectator/SpectatorController';
 
-export type UIMode = 'local' | 'single' | 'online';
+export type UIMode = 'local' | 'single' | 'online' | 'spectator';
 
 export interface NewGameRequest {
   mode: UIMode;
@@ -19,6 +25,10 @@ export interface NewGameRequest {
   humanTeam: Team;
   /** Validated config. For an online join the creator's config applies instead (13.6). */
   config: GameConfig;
+  /** Computer opponent in single-player mode. */
+  opponent: PlayerId;
+  /** Computer player per side in spectator mode. */
+  spectatorPlayers: SpectatorPlayers;
   /** Online only: create a room, or join with a manually entered code (12.21). */
   online?: { action: 'create' } | { action: 'join'; code: string };
 }
@@ -32,6 +42,22 @@ export interface UICallbacks {
   onReducedMotionChange(enabled: boolean): void;
   /** Manual room code entered after a join error (12.20, 12.21). */
   onJoinCode(code: string): void;
+  /** Spectator controls (5, 6, 7, 8). Optional so non-spectator wiring keeps working. */
+  onSpectatorPause?(): void;
+  onSpectatorResume?(): void;
+  onSpectatorStep?(): void;
+  onSpectatorDelay?(ms: MoveDelay): void;
+  onSpectatorStop?(): void;
+  onSpectatorRestart?(): void;
+}
+
+/** Spectator facts the view needs that are not part of GameState. */
+export interface SpectatorViewContext {
+  playback: Playback;
+  moveDelayMs: MoveDelay;
+  thinking: boolean;
+  /** Computer player for each side. */
+  players: SpectatorPlayers;
 }
 
 /** Controller facts the view needs that are not part of GameState. */
@@ -39,6 +65,8 @@ export interface UIContext {
   mode: UIMode;
   canUndo: boolean;
   thinking: boolean;
+  /** Display name of the computer opponent. */
+  opponentName: string;
   /** Online seat, or null. */
   myTeam: Team | null;
 }
@@ -56,6 +84,8 @@ export interface GameUI {
   readonly canvas: HTMLCanvasElement;
   /** Updates controls, result panel, and rules text from the game state. */
   update(state: GameState, ctx: UIContext): void;
+  /** Spectator view: controls from `controlsFor`, status from `moveView`, result when finished. */
+  updateSpectator(state: GameState, ctx: SpectatorViewContext): void;
   /** Shows a rejection message for an engine or controller reason (2.4, 7.3). */
   showRejection(reason: string): void;
   /** Shows a general notice. */
@@ -132,13 +162,15 @@ export function createGameUI(container: HTMLElement, callbacks: UICallbacks, opt
   canvas.width = 600;
   canvas.height = 630;
   canvas.setAttribute('aria-label', 'Go-Life board');
+  const opponentInfo = make('p', { className: 'gl-opponent' });
+  opponentInfo.hidden = true;
   const message = make('p', { className: 'gl-message' });
   message.setAttribute('role', 'status');
   message.setAttribute('aria-live', 'polite');
   const resultBox = make('section', { className: 'gl-result' });
   resultBox.hidden = true;
   resultBox.setAttribute('aria-label', 'Game result');
-  root.append(make('div', { className: 'gl-board' }, canvas, message, resultBox));
+  root.append(make('div', { className: 'gl-board' }, canvas, opponentInfo, message, resultBox));
 
   // ---- setup form ----
   const side = make('div', { className: 'gl-side' });
@@ -153,6 +185,7 @@ export function createGameUI(container: HTMLElement, callbacks: UICallbacks, opt
     ['local', 'Two players on this device'],
     ['single', 'Play the computer'],
     ['online', 'Play online'],
+    ['spectator', 'Watch AI vs AI'],
   ] as const) {
     const input = make('input', { type: 'radio', name: 'gl-mode', value, checked: value === 'local' });
     modeInputs.set(value, input);
@@ -163,6 +196,34 @@ export function createGameUI(container: HTMLElement, callbacks: UICallbacks, opt
   teamSelect.append(make('option', { value: 'black', textContent: 'Black (moves first)' }));
   teamSelect.append(make('option', { value: 'white', textContent: 'White' }));
   const teamRow = make('label', {}, 'Your team ', teamSelect);
+
+  const playerSelect = (name: string, label: string): HTMLSelectElement => {
+    const sel = make('select', { name });
+    for (const id of PLAYER_IDS) sel.append(make('option', { value: id, textContent: playerLabel(id) }));
+    sel.value = DEFAULT_PLAYER;
+    sel.setAttribute('aria-label', label);
+    return sel;
+  };
+  const opponentSelect = playerSelect('gl-opponent', 'Computer opponent');
+  const makeNote = (): HTMLParagraphElement => {
+    const p = make('p', { className: 'gl-player-note' });
+    p.setAttribute('role', 'status');
+    return p;
+  };
+  const opponentNote = makeNote();
+  const blackNote = makeNote();
+  const whiteNote = makeNote();
+  const opponentRow = make('div', {}, make('label', {}, 'Computer opponent ', opponentSelect), opponentNote);
+  const blackSelect = playerSelect('gl-black-player', 'Black player');
+  const whiteSelect = playerSelect('gl-white-player', 'White player');
+  const spectatorRow = make(
+    'div',
+    {},
+    make('label', {}, 'Black player ', blackSelect),
+    blackNote,
+    make('label', {}, 'White player ', whiteSelect),
+    whiteNote,
+  );
 
   const onlineChoice = make('select', { name: 'gl-online' });
   onlineChoice.append(make('option', { value: 'create', textContent: 'Create a room' }));
@@ -198,7 +259,7 @@ export function createGameUI(container: HTMLElement, callbacks: UICallbacks, opt
   writeForm(config);
 
   const newGameBtn = make('button', { type: 'submit', textContent: 'New Game' });
-  form.append(modeSet, teamRow, onlineRow, cfgSet, newGameBtn);
+  form.append(modeSet, teamRow, opponentRow, spectatorRow, onlineRow, cfgSet, newGameBtn);
   side.append(form);
 
   const selectedMode = (): UIMode => {
@@ -206,13 +267,27 @@ export function createGameUI(container: HTMLElement, callbacks: UICallbacks, opt
     return 'local';
   };
   const isJoin = (): boolean => selectedMode() === 'online' && onlineChoice.value === 'join';
+  const refreshPlayerNotes = (): void => {
+    const size = Number(inputs.get('size')!.value);
+    opponentNote.textContent = setupNote(resolvePlayer(opponentSelect.value), size) ?? '';
+    blackNote.textContent = setupNote(resolvePlayer(blackSelect.value), size) ?? '';
+    whiteNote.textContent = setupNote(resolvePlayer(whiteSelect.value), size) ?? '';
+  };
+  const refreshPlayerOptions = (): void => {
+    for (const sel of [opponentSelect, blackSelect, whiteSelect]) {
+      for (const opt of Array.from(sel.options)) opt.textContent = playerLabel(resolvePlayer(opt.value));
+    }
+  };
   const syncForm = (): void => {
     const mode = selectedMode();
     teamRow.hidden = mode !== 'single';
+    opponentRow.hidden = mode !== 'single';
+    spectatorRow.hidden = mode !== 'spectator';
     onlineRow.hidden = mode !== 'online';
     codeInput.parentElement!.hidden = !isJoin();
     // A joiner plays with the creator's settings (13.6).
     cfgSet.disabled = isJoin();
+    refreshPlayerNotes();
   };
   form.addEventListener('change', syncForm);
   syncForm();
@@ -258,6 +333,8 @@ export function createGameUI(container: HTMLElement, callbacks: UICallbacks, opt
       mode,
       humanTeam: teamSelect.value === 'white' ? 'white' : 'black',
       config,
+      opponent: resolvePlayer(opponentSelect.value),
+      spectatorPlayers: { black: resolvePlayer(blackSelect.value), white: resolvePlayer(whiteSelect.value) },
       ...(online ? { online } : {}),
     });
   });
@@ -271,6 +348,74 @@ export function createGameUI(container: HTMLElement, callbacks: UICallbacks, opt
   undoBtn.addEventListener('click', () => callbacks.onUndo());
   const controls = make('div', { className: 'gl-controls' }, passBtn, resignBtn, undoBtn);
   side.append(controls);
+
+  // ---- spectator controls ----
+  const specPause = make('button', { type: 'button', textContent: 'Pause' });
+  const specResume = make('button', { type: 'button', textContent: 'Resume' });
+  const specStep = make('button', { type: 'button', textContent: 'Step' });
+  const specStop = make('button', { type: 'button', textContent: 'Stop' });
+  const specRestart = make('button', { type: 'button', textContent: 'Restart' });
+  const specNewGame = make('button', { type: 'button', textContent: 'New game' });
+  const delaySelect = make('select', { name: 'gl-delay' });
+  for (const ms of MOVE_DELAYS_MS) delaySelect.append(make('option', { value: String(ms), textContent: `${ms} ms` }));
+  delaySelect.setAttribute('aria-label', 'Move delay');
+  const specStatus = make('p', { className: 'gl-spectator-status' });
+  specStatus.setAttribute('role', 'status');
+  const specTotal = make('p', { className: 'gl-spectator-total' });
+  const specBlack = make('p', { textContent: `Black: ${playerLabel(DEFAULT_PLAYER)}` });
+  const specWhite = make('p', { textContent: `White: ${playerLabel(DEFAULT_PLAYER)}` });
+  let lastSpectatorPlayers: SpectatorPlayers | null = null;
+  const renderSpectatorLabels = (): void => {
+    if (!lastSpectatorPlayers) return;
+    specBlack.textContent = `Black: ${playerLabel(lastSpectatorPlayers.black)}`;
+    specWhite.textContent = `White: ${playerLabel(lastSpectatorPlayers.white)}`;
+  };
+  onPlayerLabelsChange(() => {
+    refreshPlayerOptions();
+    renderSpectatorLabels();
+    refreshPlayerNotes();
+  });
+  const spectatorBox = make(
+    'section',
+    { className: 'gl-spectator' },
+    specBlack,
+    specWhite,
+    make('div', { className: 'gl-controls' }, specPause, specResume, specStep, specStop, specRestart, specNewGame),
+    make('label', {}, 'Move delay ', delaySelect),
+    specStatus,
+    specTotal,
+  );
+  spectatorBox.hidden = true;
+  spectatorBox.setAttribute('aria-label', 'Spectator controls');
+  side.append(spectatorBox);
+
+  specPause.addEventListener('click', () => callbacks.onSpectatorPause?.());
+  specResume.addEventListener('click', () => callbacks.onSpectatorResume?.());
+  specStep.addEventListener('click', () => callbacks.onSpectatorStep?.());
+  specRestart.addEventListener('click', () => callbacks.onSpectatorRestart?.());
+  delaySelect.addEventListener('change', () => {
+    const ms = Number(delaySelect.value);
+    const match = MOVE_DELAYS_MS.find((d) => d === ms);
+    if (match !== undefined) callbacks.onSpectatorDelay?.(match);
+  });
+  const setSpectatorLayout = (on: boolean): void => {
+    spectatorBox.hidden = !on;
+    controls.hidden = on;
+    form.hidden = on;
+  };
+  specStop.addEventListener('click', () => {
+    callbacks.onSpectatorStop?.();
+    setSpectatorLayout(false);
+    clearMessages();
+    resultBox.hidden = true;
+  });
+  specNewGame.addEventListener('click', () => {
+    setSpectatorLayout(false);
+    const radio = modeInputs.get('spectator')!;
+    radio.checked = true;
+    syncForm();
+    radio.focus();
+  });
 
   // ---- toggles ----
   const previewBox = make('input', { type: 'checkbox', checked: options.initialPreview ?? false });
@@ -370,7 +515,38 @@ export function createGameUI(container: HTMLElement, callbacks: UICallbacks, opt
   return {
     root,
     canvas,
+    updateSpectator(state, ctx) {
+      setSpectatorLayout(true);
+      const c = controlsFor(ctx.playback, state.status);
+      specPause.hidden = !c.pause;
+      specResume.hidden = !c.resume;
+      specStep.hidden = ctx.playback === 'finished';
+      specStep.disabled = !c.step;
+      specStop.hidden = !c.stop;
+      specRestart.hidden = !c.restart;
+      specNewGame.hidden = !c.newGame;
+      delaySelect.value = String(ctx.moveDelayMs);
+      opponentInfo.hidden = true;
+      lastSpectatorPlayers = ctx.players;
+      renderSpectatorLabels();
+
+      const v = moveView(state);
+      const name = (t: Team | null): string => (t === 'black' ? 'Black' : 'White');
+      const parts = [`Move ${v.moveNumber}`];
+      if (v.lastMover) parts.push(v.passedTeam ? `${name(v.passedTeam)} passed` : `${name(v.lastMover)} moved`);
+      if (v.toMove) parts.push(`${name(v.toMove)} to move`);
+      parts.push(`Stones: Black ${v.stones.black}, White ${v.stones.white}`);
+      specStatus.textContent = parts.join('. ') + '.';
+      specTotal.textContent = state.status === 'ended' ? `Game finished after ${v.moveNumber} moves.` : '';
+
+      renderResult(state);
+      renderRules(state.config.lifeActivationTurn);
+      const thinkingText = `${name(state.toMove)} (${playerLabel(ctx.players[state.toMove])}) is thinking...`;
+      if (ctx.thinking && state.status === 'playing') showMessage(thinkingText, 'info');
+      else if (message.dataset.kind === 'info' && /^(Black|White)( \(.+\))? is thinking\.\.\.$/.test(message.textContent ?? '')) clearMessages();
+    },
     update(state, ctx) {
+      if (!spectatorBox.hidden) setSpectatorLayout(false);
       const playing = state.status === 'playing';
       const myTurnOnline = ctx.mode !== 'online' || (ctx.myTeam !== null && ctx.myTeam === state.toMove);
       passBtn.disabled = !playing || ctx.thinking || !myTurnOnline;
@@ -378,8 +554,11 @@ export function createGameUI(container: HTMLElement, callbacks: UICallbacks, opt
       undoBtn.disabled = ctx.mode === 'online' || !ctx.canUndo || ctx.thinking;
       renderResult(state);
       renderRules(state.config.lifeActivationTurn);
-      if (ctx.thinking) showMessage('Computer is thinking...', 'info');
-      else if (message.dataset.kind === 'info' && message.textContent === 'Computer is thinking...') clearMessages();
+      opponentInfo.hidden = ctx.mode !== 'single';
+      opponentInfo.textContent = ctx.mode === 'single' ? `Opponent: ${ctx.opponentName}` : '';
+      const thinkingText = `${ctx.opponentName} is thinking...`;
+      if (ctx.thinking) showMessage(thinkingText, 'info');
+      else if (message.dataset.kind === 'info' && message.textContent === thinkingText) clearMessages();
     },
     showRejection(reason) {
       showMessage(rejectionMessage(reason), 'error');

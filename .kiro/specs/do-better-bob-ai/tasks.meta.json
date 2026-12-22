@@ -1,0 +1,193 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Add player identity module": [
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641426763
+      },
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641430172
+      },
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641445661
+      }
+    ],
+    "2.1 Implement `packages/client/src/ai/bob.ts`": [
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641426834
+      },
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641447343
+      },
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641481215
+      }
+    ],
+    "3.1 Update `packages/client/src/ai/search.ts`": [
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641426888
+      },
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641485225
+      },
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641528190
+      }
+    ],
+    "4.1 Update `packages/client/src/controller/LocalStore.ts`": [
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641426937
+      },
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641485847
+      },
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641526845
+      }
+    ],
+    "4.2 Update `packages/client/src/controller/GameController.ts`": [
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641427010
+      },
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641530072
+      },
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641557725
+      }
+    ],
+    "5.1 Update `packages/client/src/spectator/SpectatorController.ts`": [
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641427062
+      },
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641486348
+      },
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641527553
+      }
+    ],
+    "6.1 Update `packages/client/src/ui/GameUI.ts`": [
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641427116
+      },
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641559541
+      },
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641599443
+      }
+    ],
+    "6.2 Update `packages/client/src/main.ts`": [
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641427184
+      },
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641605950
+      },
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641627377
+      }
+    ],
+    "7. Final checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641427238
+      },
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641629186
+      },
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641650293
+      }
+    ],
+    "2. Implement Do Better Bob": [
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641481284
+      }
+    ],
+    "5. Spectator controller": [
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641527612
+      }
+    ],
+    "3. Dispatch AI requests by player": [
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641528239
+      }
+    ],
+    "4. Single-player controller and persistence": [
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641557788
+      }
+    ],
+    "6. UI and wiring": [
+      {
+        "executionId": "bf1520bf-0e55-4ad3-8dd0-2ab2a2af017d",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797641627444
+      }
+    ]
+  }
+}

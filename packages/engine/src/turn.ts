@@ -38,9 +38,9 @@ export function newGame(config?: Partial<GameConfig>): GameState {
 }
 
 /** Steps 3 and 4 shared by placements and passes. Mutates `board`. */
-function lifeAndCapture(
+export function lifeAndCapture(
   board: Uint8Array,
-  state: GameState,
+  state: Pick<GameState, 'turnNumber' | 'config' | 'toMove'>,
 ): { board: Uint8Array; died: Point[]; born: Point[]; removedByGoAfterLife: Point[] } {
   const died: Point[] = [];
   const born: Point[] = [];

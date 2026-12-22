@@ -61,7 +61,7 @@ Implementation is in TypeScript as an npm workspace with three packages: `engine
 
 - [x] 4. Implement config, repetition rule, and scoring
   - [x] 4.1 Implement `config.ts`
-    - `validateConfig(partial)` with defaults (size 19, komi 6.5, activation turn 5, grace turns 20, superko) and range checks
+    - `validateConfig(partial)` with defaults (size 19, komi 6.5, activation turn 15, grace turns 20, superko) and range checks
     - _Requirements: 1.1, 1.2, 1.5, 13.1, 13.2, 13.3, 13.4_
 
   - [ ]* 4.2 Write property test for config validation

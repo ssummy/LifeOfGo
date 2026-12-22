@@ -1,0 +1,51 @@
+{
+  "seed": 1,
+  "iterations": 100,
+  "trainingBudgetSeconds": 14400,
+  "game": {},
+  "maxTurns": 300,
+  "passMinTurn": 60,
+  "selfPlay": {
+    "backend": "python-batched",
+    "compareBackends": false,
+    "gamesPerIteration": 128,
+    "gameBatchWidth": 128,
+    "tempEarly": 1.0,
+    "tempMoves": 30,
+    "tempLate": 0.5,
+    "resampleLimit": 8,
+    "nodeChunkGames": 25
+  },
+  "network": {
+    "channels": 32,
+    "blocks": 4
+  },
+  "training": {
+    "batchSize": 256,
+    "replayWindow": 200000,
+    "replayRatio": 2,
+    "learningRate": 0.001,
+    "weightDecay": 0.0001,
+    "valueLossWeight": 1.0,
+    "entropyWeight": 0.01,
+    "gradClip": 5.0,
+    "amp": false
+  },
+  "openings": {
+    "enabled": true,
+    "libraryPath": "runs/openings/library-19.json",
+    "openingShare": 0.5,
+    "schedule": "linear",
+    "openingShareFloor": 0.1,
+    "decayIterations": 40,
+    "stepIteration": 20,
+    "plyRange": [20, 120],
+    "shortGamePlies": 30
+  },
+  "runtime": {
+    "device": "auto",
+    "cpuThreads": 1,
+    "gpuMemoryLimitGB": 5,
+    "checkpointMinutes": 10
+  }
+}

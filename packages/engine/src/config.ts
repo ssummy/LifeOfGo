@@ -3,7 +3,7 @@ import type { GameConfig } from './types';
 export const DEFAULT_CONFIG: Readonly<GameConfig> = Object.freeze({
   size: 19,
   komi: 6.5,
-  lifeActivationTurn: 5,
+  lifeActivationTurn: 15,
   borderRuleGraceTurns: 20,
   repetitionRule: 'positional-superko',
 });

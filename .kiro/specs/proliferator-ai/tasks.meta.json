@@ -1,0 +1,104 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Extend player identity": [
+      {
+        "executionId": "c6809115-e78f-4dcc-8d6e-50d4db4ff853",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797706937566
+      },
+      {
+        "executionId": "c6809115-e78f-4dcc-8d6e-50d4db4ff853",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797706939376
+      },
+      {
+        "executionId": "c6809115-e78f-4dcc-8d6e-50d4db4ff853",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797706956626
+      }
+    ],
+    "2.1 Implement `packages/client/src/ai/proliferator.ts`": [
+      {
+        "executionId": "c6809115-e78f-4dcc-8d6e-50d4db4ff853",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797706937624
+      },
+      {
+        "executionId": "c6809115-e78f-4dcc-8d6e-50d4db4ff853",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797706958536
+      },
+      {
+        "executionId": "c6809115-e78f-4dcc-8d6e-50d4db4ff853",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797706983956
+      }
+    ],
+    "3.1 Update `packages/client/src/ai/search.ts`": [
+      {
+        "executionId": "c6809115-e78f-4dcc-8d6e-50d4db4ff853",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797706937670
+      },
+      {
+        "executionId": "c6809115-e78f-4dcc-8d6e-50d4db4ff853",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797706985857
+      },
+      {
+        "executionId": "c6809115-e78f-4dcc-8d6e-50d4db4ff853",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797707003590
+      }
+    ],
+    "4. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "c6809115-e78f-4dcc-8d6e-50d4db4ff853",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797706937715
+      },
+      {
+        "executionId": "c6809115-e78f-4dcc-8d6e-50d4db4ff853",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797707005525
+      },
+      {
+        "executionId": "c6809115-e78f-4dcc-8d6e-50d4db4ff853",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797707032871
+      }
+    ],
+    "6. Final checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "c6809115-e78f-4dcc-8d6e-50d4db4ff853",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797706937745
+      },
+      {
+        "executionId": "c6809115-e78f-4dcc-8d6e-50d4db4ff853",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797707034774
+      },
+      {
+        "executionId": "c6809115-e78f-4dcc-8d6e-50d4db4ff853",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797707054812
+      }
+    ],
+    "2. Implement Proliferator": [
+      {
+        "executionId": "c6809115-e78f-4dcc-8d6e-50d4db4ff853",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797706983989
+      }
+    ],
+    "3. Dispatch AI requests to Proliferator": [
+      {
+        "executionId": "c6809115-e78f-4dcc-8d6e-50d4db4ff853",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1797707003618
+      }
+    ]
+  }
+}

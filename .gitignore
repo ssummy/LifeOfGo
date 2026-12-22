@@ -1,3 +1,8 @@
 node_modules/
 dist/
 *.tsbuildinfo
+tools/training/checkpoints/
+tools/training/runs/
+tools/training/.venv/
+__pycache__/
+*.pyc

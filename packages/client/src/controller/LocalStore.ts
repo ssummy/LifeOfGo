@@ -1,5 +1,7 @@
 import { parse, serialize } from '@go-life/engine';
 import type { GameState, Team } from '@go-life/engine';
+import { resolvePlayer } from '../ai/players';
+import type { PlayerId } from '../ai/players';
 
 export const SAVE_KEY = 'go-life.save';
 export const SAVE_VERSION = 1;
@@ -17,6 +19,8 @@ export interface SavedGame {
   mode: LocalMode;
   /** The human's team in single-player mode. */
   humanTeam: Team;
+  /** The computer opponent in single-player mode. Saves without it load as the default player. */
+  opponent?: PlayerId;
 }
 
 export type LoadResult =
@@ -48,6 +52,7 @@ export class LocalStore {
         version: SAVE_VERSION,
         mode: game.mode,
         humanTeam: game.humanTeam,
+        opponent: game.opponent,
         game: serialize(game.state),
       });
       this.storage.setItem(this.key, text);
@@ -84,7 +89,15 @@ export class LocalStore {
     if (typeof d.game !== 'string') return fail('missing game');
     const parsed = parse(d.game);
     if (!parsed.ok) return fail(parsed.error);
-    return { status: 'ok', game: { state: parsed.state, mode: d.mode, humanTeam: d.humanTeam } };
+    return {
+      status: 'ok',
+      game: {
+        state: parsed.state,
+        mode: d.mode,
+        humanTeam: d.humanTeam,
+        opponent: resolvePlayer(d.opponent),
+      },
+    };
   }
 
   clear(): void {

@@ -120,7 +120,7 @@ type Point = number;                  // index = y * size + x
 interface GameConfig {
   size: 9 | 13 | 19;                  // default 19
   komi: number;                       // default 6.5
-  lifeActivationTurn: number;         // integer 1..50, default 5
+  lifeActivationTurn: number;         // integer 1..50, default 15
   borderRuleGraceTurns: number;       // integer 0..100, default 20
   repetitionRule: 'positional-superko' | 'border'; // default superko
 }
@@ -562,7 +562,7 @@ Property-based testing applies to this feature. The engine is a set of pure func
 
 ### Unit Tests (Example-Based)
 
-- Setup: default size 19, default komi 6.5, default activation turn 5, empty board, Black first (1.1 to 1.3, 1.5, 13.2).
+- Setup: default size 19, default komi 6.5, default activation turn 15, empty board, Black first (1.1 to 1.3, 1.5, 13.2).
 - Classic Go cases: capture of a single stone, capture that fills the placer's own last liberty (3.3), snapback, suicide rejection.
 - Life examples: blinker, block, a stone with 3 friendly and 1 enemy neighbors is removed (4.8), a point with exactly 3 neighbors of each team stays empty (4.5), birth at an edge.
 - Turn flow: a pass still runs Life after activation (5.2), two passes end the game (6.2), a player with no legal placement is passed (6.4).

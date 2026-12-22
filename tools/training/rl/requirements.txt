@@ -1,0 +1,14 @@
+# Pinned Python dependencies for the RL trainer and pyengine.
+# Target: Python 3.10 on Windows x64, NVIDIA GTX 1660 (compute capability 7.5), CUDA 12.1 wheels.
+#
+# Install into the git-ignored venv:
+#   py -3.10 -m venv tools/training/.venv
+#   tools/training/.venv/Scripts/python -m pip install -r tools/training/rl/requirements.txt
+#
+# The CUDA 12.1 build of torch is served from the PyTorch index, everything else from PyPI.
+--extra-index-url https://download.pytorch.org/whl/cu121
+
+torch==2.5.1+cu121
+numpy==2.2.6
+pytest==8.3.5
+hypothesis==6.131.0

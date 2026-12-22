@@ -1,0 +1,26 @@
+{
+  "name": "@go-life/training",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "golden": "node --import tsx src/golden/generate.ts",
+    "golden:check": "node --import tsx src/golden/generate.ts --check",
+    "evo": "node --import tsx src/evo/cli.ts",
+    "arena": "node --import tsx src/arena/cli.ts",
+    "finalize": "node --import tsx src/arena/finalize.ts",
+    "latency": "node --import tsx src/arena/latency.ts",
+    "latency:generate": "node --import tsx src/arena/latency.ts --generate",
+    "openings": "node --import tsx src/openings/cli.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@go-life/engine": "*",
+    "@go-life/learned": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "4.23.16"
+  }
+}

@@ -22,6 +22,8 @@ export function rejectionMessage(reason: string): string {
       return 'You have not joined a game yet.';
     case 'not-connected':
       return 'Not connected to the server.';
+    case 'spectator':
+      return 'Spectators cannot play.';
     default:
       return `Move rejected: ${reason}.`;
   }

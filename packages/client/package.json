@@ -11,9 +11,13 @@
   },
   "dependencies": {
     "@go-life/engine": "*",
+    "@go-life/learned": "*",
     "@go-life/protocol": "*"
   },
   "devDependencies": {
-    "vite": "^8.4.4"
+    "fast-check": "^3.23.2",
+    "jsdom": "^31.3.0",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
   }
 }
