@@ -9,10 +9,17 @@ import { Renderer } from './render';
 import { SpectatorController, moveView, type MoveDelay, type SpectatorEvent } from './spectator';
 import { createGameUI, type GameUI, type NewGameRequest } from './ui';
 
-/** WebSocket endpoint of the Game_Server. Override with `?server=ws://host:port`. */
+/**
+ * WebSocket endpoint of the Game_Server, in order of precedence:
+ * the `?server=ws://host:port` query parameter, the `VITE_SERVER_URL` build setting
+ * (used for hosted deployments such as Render), then port 8080 on the page's host.
+ */
 function serverUrl(): string {
-  const override = new URLSearchParams(location.search).get('server');
-  if (override && /^wss?:\/\//.test(override)) return override;
+  const isWs = (u: string | undefined): u is string => !!u && /^wss?:\/\//.test(u);
+  const override = new URLSearchParams(location.search).get('server') ?? undefined;
+  if (isWs(override)) return override;
+  const configured = (import.meta.env?.VITE_SERVER_URL as string | undefined)?.trim();
+  if (isWs(configured)) return configured;
   const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
   return `${scheme}://${location.hostname || 'localhost'}:8080`;
 }

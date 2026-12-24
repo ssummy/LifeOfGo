@@ -2,12 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyAction, newGame } from '@go-life/engine';
 import {
   exportArtifact,
-  fsSource,
   makeFixtureAfterstateNetwork,
+  makeFixtureNetwork,
   memorySource,
   type ArtifactSource,
 } from '@go-life/learned';
-import { fileURLToPath } from 'node:url';
 import { createRng } from '../search';
 import { learnedAction } from './learnedAction';
 import { ModelRegistry } from './modelRegistry';
@@ -23,7 +22,26 @@ vi.mock('@go-life/learned', async (importOriginal) => {
 });
 import * as learned from '@go-life/learned';
 
-const SHIPPED_RL = fileURLToPath(new URL('../../../public/models/rl-bot', import.meta.url));
+/** A policy-value rl-bot artifact, the kind the first RL Bot release shipped. */
+async function policySource(): Promise<ArtifactSource> {
+  const net = makeFixtureNetwork({ blocks: 1, channels: 8, seed: 3 });
+  const src = memorySource();
+  await exportArtifact(src, {
+    manifest: {
+      kind: 'policy-value',
+      player: 'rl-bot',
+      supportedSizes: [19],
+      seed: 1,
+      trainedAt: '2024-01-01T00:00:00.000Z',
+      progress: { unit: 'iteration', count: 1, trainingSeconds: 1 },
+      encodingVersion: 'enc-v1',
+      layers: net.layers,
+      policy: { passMinTurn: 60 },
+    },
+    weights: net.weights,
+  });
+  return src;
+}
 
 async function afterstateSource(): Promise<ArtifactSource> {
   const net = makeFixtureAfterstateNetwork({ blocks: 1, channels: 8, seed: 4 });
@@ -77,8 +95,9 @@ describe('learnedAction routing for the RL Bot', () => {
     expect(applyAction(state, res.action).ok).toBe(true);
   });
 
-  it('keeps routing the shipped policy-value rl-bot to the policy chooser', async () => {
-    const registry = new ModelRegistry(() => fsSource(SHIPPED_RL));
+  it('keeps routing a policy-value rl-bot to the policy chooser', async () => {
+    const src = await policySource();
+    const registry = new ModelRegistry(() => src);
     const status = await registry.ensure('rl-bot');
     expect(status.state === 'ready' && status.model.manifest.kind).toBe('policy-value');
 

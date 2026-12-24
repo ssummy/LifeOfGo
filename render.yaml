@@ -1,0 +1,29 @@
+# Render Blueprint: the browser client as a static site, and the WebSocket game server
+# (needed only for online play) as a web service.
+#
+# After the first deploy, check the game server's public URL in the Render dashboard.
+# If it is not https://go-life-server.onrender.com (for example because the name was taken),
+# set VITE_SERVER_URL on go-life-client to wss://<that host> and redeploy the client.
+services:
+  - type: web
+    name: go-life-server
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start -w @go-life/server
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: HOST
+        value: 0.0.0.0
+
+  - type: web
+    name: go-life-client
+    runtime: static
+    buildCommand: npm ci && npm run build -w @go-life/client
+    staticPublishPath: packages/client/dist
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: VITE_SERVER_URL
+        value: wss://go-life-server.onrender.com
