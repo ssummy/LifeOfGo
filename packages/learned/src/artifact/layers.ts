@@ -123,3 +123,50 @@ export function validateArchitecture(layers: readonly LayerSpec[], manifestBytes
   }
   return { ok: true };
 }
+
+/**
+ * Checks the afterstate-value architecture: one stem, 0 to 4 residual blocks and one value head (no policy head),
+ * with the same channel, hidden-width and size-cap limits as {@link validateArchitecture}.
+ */
+export function validateAfterstateArchitecture(layers: readonly LayerSpec[], manifestBytes = 0): ArchitectureCheck {
+  const fail = (detail: string): ArchitectureCheck => ({ ok: false, detail });
+  if (!Array.isArray(layers) || layers.length < 2) return fail('too few layers');
+
+  const stem = layers[0];
+  if (!stem || stem.kind !== 'stem') return fail('first layer must be a stem');
+  if (stem.kernel !== 3) return fail('stem kernel must be 3');
+  if (stem.in !== STEM_INPUT_PLANES) return fail(`stem.in must be ${STEM_INPUT_PLANES}`);
+  if (!isPosInt(stem.out) || stem.out > ARCH_LIMITS.maxChannels) {
+    return fail(`stem.out must be an integer in 1..${ARCH_LIMITS.maxChannels}`);
+  }
+  const channels = stem.out;
+
+  let i = 1;
+  let blocks = 0;
+  while (i < layers.length && layers[i]?.kind === 'res-block') {
+    const b = layers[i] as Extract<LayerSpec, { kind: 'res-block' }>;
+    if (b.kernel !== 3) return fail('res-block kernel must be 3');
+    if (b.channels !== channels) return fail('res-block channels must equal stem.out');
+    blocks++;
+    i++;
+  }
+  if (blocks > ARCH_LIMITS.maxResidualBlocks) {
+    return fail(`at most ${ARCH_LIMITS.maxResidualBlocks} residual blocks`);
+  }
+
+  const value = layers[i];
+  if (!value || value.kind !== 'value-head') return fail('expected a value-head after the blocks');
+  if (value.in !== channels) return fail('value-head.in must equal stem.out');
+  if (!isPosInt(value.hidden) || value.hidden > MAX_VALUE_HIDDEN) {
+    return fail(`value-head.hidden must be an integer in 1..${MAX_VALUE_HIDDEN}`);
+  }
+  i++;
+
+  if (i !== layers.length) return fail('unexpected layers after the value-head');
+
+  const bytes = weightCount(layers) * 4 + manifestBytes;
+  if (bytes > SIZE_CAP_BYTES['rl-bot']) {
+    return fail(`artifact would be ${bytes} bytes, above the ${SIZE_CAP_BYTES['rl-bot']} byte cap`);
+  }
+  return { ok: true };
+}

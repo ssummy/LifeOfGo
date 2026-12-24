@@ -18,6 +18,7 @@ from typing import Any
 import numpy as np
 import torch
 
+from afterstate import AfterstateValueNet
 from model import (
     MAX_BLOCKS,
     MAX_CHANNELS,
@@ -32,6 +33,9 @@ MANIFEST_FILE = "manifest.json"
 WEIGHTS_FILE = "weights.bin"
 SIZE_CAP_BYTES = 1024 * 1024
 SUPPORTED_SIZES = (9, 13, 19)
+VALUE_PERSPECTIVE = "to-move-negated"
+RADIUS_RANGE = (1, 4)
+MAX_CANDIDATES_RANGE = (1, 128)
 
 
 class ExportError(ValueError):
@@ -77,13 +81,32 @@ def folded_tensors(model: PolicyValueNet) -> list[np.ndarray]:
     return out
 
 
-def folded_weights(model: PolicyValueNet) -> np.ndarray:
+def folded_afterstate_tensors(model: AfterstateValueNet) -> list[np.ndarray]:
+    """Weight tensors of an afterstate-value network in file order (stem, blocks, value head)."""
+    out: list[np.ndarray] = []
+    w, b = _fold(model.stem.weight, model.stem_bn)
+    out += [w, b]
+    for block in model.blocks:
+        w1, b1 = _fold(block.conv1.weight, block.bn1)
+        w2, b2 = _fold(block.conv2.weight, block.bn2)
+        out += [w1, b1, w2, b2]
+    out += [
+        np.ascontiguousarray(_f64(model.value_fc1.weight).T),  # Wv1[2*in][hidden]
+        _f64(model.value_fc1.bias),
+        _f64(model.value_fc2.weight).reshape(-1),
+        _f64(model.value_fc2.bias).reshape(1),
+    ]
+    return out
+
+
+def folded_weights(model: PolicyValueNet | AfterstateValueNet) -> np.ndarray:
     """Flat float64 weight vector in artifact order."""
-    return np.concatenate([t.reshape(-1) for t in folded_tensors(model)])
+    tensors = folded_afterstate_tensors(model) if isinstance(model, AfterstateValueNet) else folded_tensors(model)
+    return np.concatenate([t.reshape(-1) for t in tensors])
 
 
-def weight_count(model: PolicyValueNet) -> int:
-    return int(sum(t.size for t in folded_tensors(model)))
+def weight_count(model: PolicyValueNet | AfterstateValueNet) -> int:
+    return int(folded_weights(model).size)
 
 
 def encode_weights(weights: np.ndarray) -> bytes:
@@ -91,7 +114,7 @@ def encode_weights(weights: np.ndarray) -> bytes:
     return np.ascontiguousarray(weights, dtype="<f4").tobytes()
 
 
-def validate_architecture(model: PolicyValueNet, manifest_bytes: int = 0) -> None:
+def validate_architecture(model: PolicyValueNet | AfterstateValueNet, manifest_bytes: int = 0) -> None:
     c = model.channels
     if STEM_INPUT_PLANES != 9:  # pragma: no cover - guards against editing the constant alone
         raise ExportError("stem.in must be 9")
@@ -187,6 +210,60 @@ def export_artifact(model: PolicyValueNet, out_dir: str | Path, **fields: Any) -
     if len(data) + len(text_bytes) > SIZE_CAP_BYTES:
         raise ExportError(f"artifact is {len(data) + len(text_bytes)} bytes, above the {SIZE_CAP_BYTES} byte cap")
 
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / WEIGHTS_FILE).write_bytes(data)
+    (out / MANIFEST_FILE).write_bytes(text_bytes)
+    return manifest
+
+
+def build_afterstate_manifest(
+    model: AfterstateValueNet,
+    weight_bytes: bytes,
+    *,
+    seed: int,
+    radius: int,
+    max_candidates: int,
+    **fields: Any,
+) -> dict[str, Any]:
+    """Manifest of kind `afterstate-value`, keys in the order of `serializeManifest`."""
+    for name, v, (lo, hi) in (
+        ("search.radius", radius, RADIUS_RANGE),
+        ("search.maxCandidates", max_candidates, MAX_CANDIDATES_RANGE),
+    ):
+        if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
+            raise ExportError(f"{name} must be an integer in {lo}..{hi}")
+    base = build_manifest(model, weight_bytes, seed=seed, **fields)  # type: ignore[arg-type]
+    out: dict[str, Any] = {}
+    for k, v in base.items():
+        if k in ("encodingVersion", "layers", "policy"):
+            continue
+        out[k] = "afterstate-value" if k == "kind" else v
+    out["encodingVersion"] = ENCODING_VERSION
+    out["layers"] = model.layer_specs()
+    out["search"] = {"radius": radius, "maxCandidates": max_candidates}
+    out["policy"] = base["policy"]
+    out["valuePerspective"] = VALUE_PERSPECTIVE
+    return out
+
+
+def export_afterstate_artifact(
+    model: AfterstateValueNet, out_dir: str | Path, *, radius: int, max_candidates: int, **fields: Any
+) -> dict[str, Any]:
+    """Fold BatchNorm and write an `afterstate-value` artifact (`manifest.json`, `weights.bin`) into `out_dir`.
+
+    Same checks and byte layout as the TypeScript `exportArtifact`. `fields` are those of
+    `build_manifest` (`seed` required). Nothing is written when the export is rejected.
+    """
+    weights = folded_weights(model)
+    if not np.all(np.isfinite(weights)):
+        raise ExportError("model has non-finite weights")
+    data = encode_weights(weights)
+    if not np.all(np.isfinite(np.frombuffer(data, dtype="<f4"))):
+        raise ExportError("weights overflow Float32")
+    manifest = build_afterstate_manifest(model, data, radius=radius, max_candidates=max_candidates, **fields)
+    text_bytes = serialize_manifest(manifest).encode("utf-8")
+    validate_architecture(model, len(text_bytes))
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     (out / WEIGHTS_FILE).write_bytes(data)

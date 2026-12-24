@@ -28,7 +28,7 @@ type PolicyL = Extract<LayerSpec, { kind: 'policy-head' }>;
 type ValueL = Extract<LayerSpec, { kind: 'value-head' }>;
 
 /** Splits the flat weight array into named tensor views, in file order. */
-function sliceLayer(layer: LayerSpec, weights: Float32Array, offset: number): [Record<string, Float32Array>, number] {
+export function sliceLayer(layer: LayerSpec, weights: Float32Array, offset: number): [Record<string, Float32Array>, number] {
   const out: Record<string, Float32Array> = {};
   let o = offset;
   for (const t of tensorSpecs(layer)) {
@@ -43,7 +43,7 @@ function sliceLayer(layer: LayerSpec, weights: Float32Array, offset: number): [R
  * 3x3 convolution on zero padded `[y][x][c]` buffers. Weights are `[ky][kx][cin][cout]`.
  * Only interior points of `dst` are written, so its border stays zero.
  */
-function conv3(
+export function conv3(
   src: Float64Array,
   cin: number,
   W: Float32Array,

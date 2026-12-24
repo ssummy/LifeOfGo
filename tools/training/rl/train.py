@@ -1,4 +1,4 @@
-"""RL trainer orchestrator (Requirements 6.10, 6.14, 6.20 to 6.24, 6.27 to 6.31, 20.7).
+﻿"""RL trainer orchestrator (Requirements 6.10, 6.14, 6.20 to 6.24, 6.27 to 6.31, 20.7).
 
     python train.py [--config cfg.json] [--run-dir DIR] [--checkpoint-dir DIR] [--out DIR]
                     [--resume] [--stop-after-iterations N]
@@ -81,7 +81,11 @@ RESUME_MAY_DIFFER = {
     "runtime.gpuMemoryLimitGB",
     "selfPlay.gameBatchWidth",
     "selfPlay.compareBackends",
+    "training.entropyWarn",  # changes only a log line (Requirement 23.14)
 }
+
+# `lookahead.*` fields that do not change the training data or the network (play-time value for the manifest).
+LOOKAHEAD_RESUME_MAY_DIFFER = {"lookahead.playMaxCandidates"}
 
 
 class TrainError(Exception):
@@ -197,7 +201,29 @@ def policy_value_loss(
 
     nvalid = valid.sum().clamp(min=1).to(torch.float32)
     adv = (z - v.detach())
-    policy_loss = -(torch.where(valid, adv * logp, torch.zeros_like(logp))).sum() / nvalid
+    zeros = torch.zeros_like(logp)
+    nvalid_int = int(valid.sum())
+    # Mean and population standard deviation of the advantage over the valid records only (constants, no gradient).
+    if nvalid_int > 0:
+        adv_valid = adv[valid]
+        adv_mean = adv_valid.mean()
+        adv_std = (adv_valid - adv_mean).pow(2).mean().sqrt()
+    else:
+        adv_mean = adv.new_zeros(())
+        adv_std = adv.new_zeros(())
+    normalize = bool(tcfg["normalizeAdvantages"])
+    floor = float(tcfg["logpFloor"])
+    used_adv = (adv - adv_mean) / (adv_std + 1e-8) if normalize else adv
+    # With fewer than 2 valid records the normalized advantage is not defined: the policy term is zero.
+    policy_active = nvalid_int >= 2 or not normalize
+    cut = valid & (used_adv < 0) & (logp < floor) if policy_active else torch.zeros_like(valid)
+    logp_used = torch.where(used_adv < 0, torch.clamp(logp, min=floor), logp)
+    if policy_active:
+        policy_loss = -(torch.where(valid, used_adv * logp_used, zeros)).sum() / nvalid
+    else:
+        policy_loss = (logp * 0.0).sum()
+    max_abs_adv = float(torch.where(valid, used_adv.abs(), zeros).max()) if (policy_active and nvalid_int > 0) else 0.0
+    policy_bound = 0.0 if floor == float("-inf") else max_abs_adv * abs(floor)
     entropy_mean = torch.where(valid, entropy, torch.zeros_like(entropy)).sum() / nvalid
     value_loss = ((v - z) ** 2).mean()
     loss = policy_loss + float(tcfg["valueLossWeight"]) * value_loss - float(tcfg["entropyWeight"]) * entropy_mean
@@ -207,6 +233,10 @@ def policy_value_loss(
         "entropy": float(entropy_mean.detach()),
         "loss": float(loss.detach()),
         "validFraction": float(valid.float().mean().detach()),
+        "advMean": float(adv_mean),
+        "advStd": float(adv_std),
+        "policyCutFraction": float(cut.sum()) / max(nvalid_int, 1),
+        "policyBound": policy_bound,
     }
     return loss, terms
 
@@ -233,14 +263,27 @@ def _flatten(d: dict[str, Any], prefix: str = "") -> dict[str, Any]:
 
 def check_resume_config(saved: dict[str, Any], current: dict[str, Any]) -> None:
     a, b = _flatten(saved), _flatten(current)
-    for key in sorted(set(a) | set(b)):
-        if key in RESUME_MAY_DIFFER or key.startswith("openings."):
+    a.setdefault("trainer", "policy")  # a checkpoint without `trainer` was written by the policy trainer
+    b.setdefault("trainer", "policy")
+    for key in ["trainer"] + sorted((set(a) | set(b)) - {"trainer"}):
+        if key.startswith("lookahead."):
+            # Only the data-changing fields matter, and only in lookahead mode (a policy run ignores the section).
+            if b["trainer"] != "lookahead" or key in LOOKAHEAD_RESUME_MAY_DIFFER:
+                continue
+        elif key in RESUME_MAY_DIFFER or key.startswith("openings."):
             continue  # the openings section is compared by checkpoint.check_openings_resume
         if a.get(key) != b.get(key):
             raise TrainError(
                 EXIT_CHECKPOINT,
                 f"config field '{key}' is {b.get(key)!r}, but the checkpoint was written with {a.get(key)!r}",
             )
+
+
+def entropy_warning(entropy: float, threshold: float, iteration: int) -> str | None:
+    """The warning line for an iteration whose mean policy entropy is below the threshold, else None."""
+    if entropy < threshold:
+        return f"warning: iteration {iteration}: mean policy entropy {entropy:.4f} is below training.entropyWarn {threshold:.4f}"
+    return None
 
 
 def resolve_device(name: str) -> torch.device:
@@ -261,9 +304,11 @@ def _new_iter_stats() -> dict[str, Any]:
         "games": 0, "positions": 0, "blackWins": 0, "whiteWins": 0, "draws": 0, "truncatedGames": 0,
         "capacity": 0.0, "forcedPasses": 0, "passRecords": 0,
         "selfPlaySeconds": 0.0, "trainSteps": 0, "policyLoss": 0.0, "valueLoss": 0.0, "entropy": 0.0,
-        "loss": 0.0, "validFraction": 0.0, "wallSeconds": 0.0, "winStats": True,
+        "loss": 0.0, "validFraction": 0.0, "advMean": 0.0, "advStd": 0.0, "policyCutFraction": 0.0,
+        "policyLossMin": None, "policyBound": 0.0, "wallSeconds": 0.0, "winStats": True,
         "phaseSeconds": {},
         "openingGames": 0, "gameStatGames": 0, "totalPlies": 0, "networkPlies": 0, "shortGames": 0,
+        "valueSum": 0.0, "candidateSum": 0.0,  # lookahead trainer only
     }  # fmt: skip
 
 
@@ -451,6 +496,9 @@ class Trainer:
             except ckpt.CheckpointError as exc:
                 raise TrainError(EXIT_CHECKPOINT, str(exc)) from exc
 
+    def before_selfplay(self) -> None:
+        """Hook that runs once after setup and resume, before any self-play (the warm start of the lookahead trainer)."""
+
     # ------------------------------------------------------------ time and stopping
 
     def elapsed(self) -> float:
@@ -552,7 +600,7 @@ class Trainer:
         return records, unit
 
     def _play_chunk(self) -> tuple[np.ndarray, dict[str, Any], int]:
-        total = int(self.cfg["selfPlay"]["gamesPerIteration"])
+        total = self.games_per_iteration()
         while True:
             unit_size = self.width if self.backend == "python-batched" else int(self.cfg["selfPlay"]["nodeChunkGames"])
             n = min(unit_size, total - self.games_done)
@@ -577,6 +625,12 @@ class Trainer:
                 self.oom_halvings += 1
                 self.log({"event": "oom-halving", "iteration": self.iteration, "oldGameBatchWidth": old, "newGameBatchWidth": self.width})
 
+    def games_per_iteration(self) -> int:
+        return int(self.cfg["selfPlay"]["gamesPerIteration"])
+
+    def check_memory(self) -> dict[str, int]:
+        return check_memory_estimate(self.cfg)
+
     def _check_peak_memory(self) -> None:
         if self.device.type != "cuda":
             return
@@ -591,7 +645,7 @@ class Trainer:
 
     def selfplay_phase(self) -> bool:
         """Play the remaining games of the iteration. Returns ``True`` when the run must stop."""
-        total = int(self.cfg["selfPlay"]["gamesPerIteration"])
+        total = self.games_per_iteration()
         while self.games_done < total:
             records, unit, n = self._play_chunk()
             with self.pt.phase("replay"):
@@ -601,6 +655,8 @@ class Trainer:
                 s[key] += unit[key]
             for key in ("gameStatGames", "openingGames", "totalPlies", "networkPlies", "shortGames"):
                 s[key] += unit.get(key, 0)  # the node-reference backend reports no per-game lengths
+            for key in ("valueSum", "candidateSum"):
+                s[key] += unit.get(key, 0.0)  # reported by the lookahead trainer only
             s["positions"] += len(records)
             s["selfPlaySeconds"] += unit["seconds"]
             self.games_done += n
@@ -652,8 +708,11 @@ class Trainer:
                 terms = self.train_step(self.steps_done)
             s = self.stats
             s["trainSteps"] += 1
-            for key in ("policyLoss", "valueLoss", "entropy", "loss", "validFraction"):
+            for key in ("policyLoss", "valueLoss", "entropy", "loss", "validFraction", "advMean", "advStd", "policyCutFraction"):
                 s[key] += terms[key]
+            # Extremes over the steps: the most negative policy loss and the largest bound (Requirement 23.11).
+            s["policyLossMin"] = terms["policyLoss"] if s["policyLossMin"] is None else min(s["policyLossMin"], terms["policyLoss"])
+            s["policyBound"] = max(s["policyBound"], terms["policyBound"])
             self.steps_done += 1
             self.train_step_total += 1
             self.dirty = True
@@ -709,6 +768,11 @@ class Trainer:
             "policyLoss": s_snapshot["policyLoss"] / steps,
             "valueLoss": s_snapshot["valueLoss"] / steps,
             "entropy": s_snapshot["entropy"] / steps,
+            "advMean": s_snapshot["advMean"] / steps,
+            "advStd": s_snapshot["advStd"] / steps,
+            "policyCutFraction": s_snapshot["policyCutFraction"] / steps,
+            "policyLossMin": s_snapshot["policyLossMin"],
+            "policyBound": s_snapshot["policyBound"],
             "loss": s_snapshot["loss"] / steps,
             "policyRecordFraction": s_snapshot["validFraction"] / steps,
             "wallSeconds": wall,
@@ -730,6 +794,9 @@ class Trainer:
                 f"warning: iteration {record_iteration}: {fraction:.2f} of the games were shorter than "
                 f"{record['shortGamePlies']} plies (opening share {record['openingShare']})"
             )
+        warning = entropy_warning(record["entropy"], float(self.cfg["training"]["entropyWarn"]), record_iteration)
+        if warning is not None:
+            self.say(warning)
         self.pt.reset()
         if self.device.type == "cuda":
             torch.cuda.reset_peak_memory_stats(self.device)
@@ -849,7 +916,7 @@ class Trainer:
             selfplay_node.check_game_config(cfg)
             self.say("conformance gate skipped (node-reference backend)")
         if self.device.type == "cuda":
-            est = check_memory_estimate(cfg)
+            est = self.check_memory()
             self.say(f"estimated GPU memory {est['total'] / GIB:.2f} GB of {cfg['runtime']['gpuMemoryLimitGB']} GB")
         self.build()
         if self.resume:
@@ -858,6 +925,7 @@ class Trainer:
         elif ckpt.list_complete(self.checkpoint_dir):
             raise TrainError(EXIT_CHECKPOINT, f"{self.checkpoint_dir} already holds checkpoints; pass --resume or choose another --checkpoint-dir")
         self.setup_openings()
+        self.before_selfplay()
         self.last_checkpoint = time.monotonic()
         self.timed_sample()
         if self.device.type == "cuda":
@@ -910,7 +978,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_CONFIG
     run_dir = Path(args.run_dir)
-    trainer = Trainer(
+    trainer_class = Trainer
+    if cfg["trainer"] == "lookahead":
+        # Imported here because it subclasses Trainer. Under `python train.py` this module is `__main__`:
+        # register it as `train` so that the subclass shares these classes and exceptions.
+        sys.modules.setdefault("train", sys.modules[__name__])
+        from lookahead_trainer import LookaheadTrainer
+
+        trainer_class = LookaheadTrainer
+    trainer = trainer_class(
         cfg, run_dir=run_dir, checkpoint_dir=Path(args.checkpoint_dir),
         out_dir=Path(args.out) if args.out else run_dir / "artifact",
         resume=args.resume, stop_after_iterations=args.stop_after_iterations,

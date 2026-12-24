@@ -15,11 +15,49 @@ def test_default_config_loads_and_uses_golden_game_config(golden):
     assert cfg["training"]["batchSize"] == 256
 
 
+def test_lookahead_defaults_and_policy_still_selectable():
+    cfg = validate_config({})
+    assert cfg["trainer"] == "lookahead"
+    assert cfg["lookahead"] == {
+        "searchRadius": 2, "maxCandidates": 16, "playMaxCandidates": 32,
+        "temperatureStart": 0.5, "temperatureEnd": 0.1, "temperatureDecayIterations": 100,
+        "lambda": 0.8, "gamesPerIteration": 128, "valueHidden": 32, "blocks": 2, "channels": 16,
+        "warmStart": {"method": "off", "steps": 0, "games": 200},
+    }
+    pol = validate_config({"trainer": "policy"})
+    assert pol["trainer"] == "policy" and pol["network"] == {"channels": 32, "blocks": 4}
+
+
+def test_warm_start_partial_override_keeps_other_fields():
+    ws = validate_config({"lookahead": {"warmStart": {"method": "evo-eval", "steps": 50}}})["lookahead"]["warmStart"]
+    assert ws == {"method": "evo-eval", "steps": 50, "games": 200}
+
+
+def test_resume_compares_trainer_and_data_changing_lookahead_fields():
+    from train import TrainError, check_resume_config
+
+    cur = validate_config({})
+    check_resume_config(cur, cur)
+    check_resume_config(cur, validate_config({"lookahead": {"playMaxCandidates": 8}}))
+    with pytest.raises(TrainError, match="lookahead.maxCandidates"):
+        check_resume_config(cur, validate_config({"lookahead": {"maxCandidates": 8}}))
+    with pytest.raises(TrainError, match="lookahead.warmStart.method"):
+        check_resume_config(cur, validate_config({"lookahead": {"warmStart": {"method": "evo-eval"}}}))
+    # a checkpoint without `trainer` counts as "policy"
+    old = {k: v for k, v in validate_config({"trainer": "policy"}).items() if k not in ("trainer", "lookahead")}
+    with pytest.raises(TrainError, match="trainer"):
+        check_resume_config(old, cur)
+    # the policy trainer ignores the lookahead section and accepts an old checkpoint
+    check_resume_config(old, validate_config({"trainer": "policy", "lookahead": {"lambda": 0.5}}))
+    with pytest.raises(TrainError, match="trainer"):
+        check_resume_config(cur, validate_config({"trainer": "policy"}))
+
+
 def test_partial_override_merges():
     cfg = validate_config({"network": {"blocks": 1, "channels": 8}, "seed": 7})
     assert cfg["network"] == {"channels": 8, "blocks": 1}
     assert cfg["seed"] == 7
-    assert cfg["training"]["replayWindow"] == 200000
+    assert cfg["training"]["replayWindow"] == 20000
 
 
 def test_game_override_keeps_other_golden_fields(golden):
@@ -50,10 +88,33 @@ def test_game_override_keeps_other_golden_fields(golden):
         ({"training": {"learningRate": float("nan")}}, "training.learningRate"),
         ({"training": {"amp": "yes"}}, "training.amp"),
         ({"training": {"batchSize": 512, "replayWindow": 100}}, "training.replayWindow"),
+        ({"training": {"normalizeAdvantages": 1}}, "training.normalizeAdvantages"),
+        ({"training": {"logpFloor": 0.5}}, "training.logpFloor"),
+        ({"training": {"logpFloor": "low"}}, "training.logpFloor"),
+        ({"training": {"logpFloor": float("nan")}}, "training.logpFloor"),
+        ({"training": {"entropyWarn": -0.1}}, "training.entropyWarn"),
+        ({"training": {"entropyWarn": "x"}}, "training.entropyWarn"),
         ({"runtime": {"device": "tpu"}}, "runtime.device"),
         ({"runtime": {"gpuMemoryLimitGB": -1}}, "runtime.gpuMemoryLimitGB"),
         ({"unknownField": 1}, "unknownField"),
         ({"network": 3}, "network"),
+        ({"trainer": "mcts"}, "trainer"),
+        ({"lookahead": {"searchRadius": 0}}, "lookahead.searchRadius"),
+        ({"lookahead": {"maxCandidates": 129}}, "lookahead.maxCandidates"),
+        ({"lookahead": {"playMaxCandidates": 0}}, "lookahead.playMaxCandidates"),
+        ({"lookahead": {"temperatureStart": 0}}, "lookahead.temperatureStart"),
+        ({"lookahead": {"temperatureEnd": 0.9}}, "lookahead.temperatureEnd"),
+        ({"lookahead": {"temperatureDecayIterations": 0}}, "lookahead.temperatureDecayIterations"),
+        ({"lookahead": {"lambda": 1.5}}, "lookahead.lambda"),
+        ({"lookahead": {"gamesPerIteration": 0}}, "lookahead.gamesPerIteration"),
+        ({"lookahead": {"valueHidden": 65}}, "lookahead.valueHidden"),
+        ({"lookahead": {"blocks": 5}}, "lookahead.blocks"),
+        ({"lookahead": {"channels": 0}}, "lookahead.channels"),
+        ({"lookahead": {"bogus": 1}}, "lookahead.bogus"),
+        ({"lookahead": {"warmStart": {"method": "x"}}}, "lookahead.warmStart.method"),
+        ({"lookahead": {"warmStart": {"steps": -1}}}, "lookahead.warmStart.steps"),
+        ({"lookahead": {"warmStart": {"games": 0}}}, "lookahead.warmStart.games"),
+        ({"lookahead": {"warmStart": {"bogus": 1}}}, "lookahead.warmStart.bogus"),
     ],
 )
 def test_invalid_field_is_named(raw, field):
@@ -63,24 +124,35 @@ def test_invalid_field_is_named(raw, field):
     assert field in str(info.value)
 
 
+def test_bounded_loss_defaults_and_neg_inf_floor():
+    import math
+
+    tr = load_config()["training"]
+    assert tr["normalizeAdvantages"] is True
+    assert tr["logpFloor"] == pytest.approx(math.log(0.001))
+    assert tr["entropyWarn"] == 0.5
+    assert (tr["replayRatio"], tr["learningRate"]) == (1, 0.0003)
+    assert validate_config({"training": {"logpFloor": float("-inf")}})["training"]["logpFloor"] == float("-inf")
+
+
 def test_openings_defaults():
     from config import open_share_at
 
     cfg = load_config()
     assert cfg["openings"]["plyRange"] == [20, 120]
     assert cfg["openings"]["shortGamePlies"] == 30
-    assert open_share_at(cfg, 0) == 0.5
-    assert open_share_at(cfg, 20) == pytest.approx(0.25)
-    assert open_share_at(cfg, 40) == 0.1
-    assert open_share_at(cfg, 1000) == 0.1
+    assert open_share_at(cfg, 0) == 0.9
+    assert open_share_at(cfg, 100) == pytest.approx(0.5)
+    assert open_share_at(cfg, 200) == 0.5
+    assert open_share_at(cfg, 1000) == 0.5
 
 
 def test_open_share_step_and_disabled():
     from config import open_share_at
 
     cfg = validate_config({"openings": {"schedule": "step", "stepIteration": 5}})
-    assert open_share_at(cfg, 4) == 0.5
-    assert open_share_at(cfg, 5) == 0.1
+    assert open_share_at(cfg, 4) == 0.9
+    assert open_share_at(cfg, 5) == 0.5
     off = validate_config({"openings": {"enabled": False}})
     assert open_share_at(off, 0) == 0.0
 
@@ -90,7 +162,7 @@ def test_open_share_step_and_disabled():
     [
         ({"openingShare": 1.5}, "openings.openingShare"),
         ({"openingShareFloor": -0.1}, "openings.openingShareFloor"),
-        ({"openingShareFloor": 0.6}, "openings.openingShareFloor"),
+        ({"openingShareFloor": 0.95}, "openings.openingShareFloor"),
         ({"schedule": "cosine"}, "openings.schedule"),
         ({"decayIterations": 0}, "openings.decayIterations"),
         ({"stepIteration": -1}, "openings.stepIteration"),

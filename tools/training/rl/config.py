@@ -27,6 +27,11 @@ REPETITION_RULES = ("positional-superko", "border")
 OPENING_SCHEDULES = ("linear", "step")
 MAX_CHANNELS = 32
 MAX_BLOCKS = 4
+MAX_VALUE_HIDDEN = 64
+TRAINERS = ("lookahead", "policy")
+WARM_START_METHODS = ("off", "evo-eval", "evo-outcomes")
+RADIUS_RANGE = (1, 4)  # AFTERSTATE_RADIUS_RANGE of the artifact manifest
+MAX_CANDIDATES_RANGE = (1, 128)  # AFTERSTATE_MAX_CANDIDATES_RANGE of the artifact manifest
 EXIT_INVALID_CONFIG = 2
 
 
@@ -69,6 +74,16 @@ def _bool(path: str, v: Any) -> bool:
     if not isinstance(v, bool):
         raise ConfigError(path, f"must be true or false, got {v!r}")
     return v
+
+
+def _logp_floor(path: str, v: Any) -> float:
+    """A number at most 0; negative infinity is allowed here (it disables the floor)."""
+    import math
+
+    ok = isinstance(v, (int, float)) and not isinstance(v, bool) and not math.isnan(v) and v <= 0
+    if not ok:
+        raise ConfigError(path, f"must be a number <= 0 (-Infinity disables the floor), got {v!r}")
+    return float(v)
 
 
 def _choice(path: str, v: Any, options: tuple) -> Any:
@@ -154,6 +169,35 @@ def _validate_openings(op: dict[str, Any], max_turns: int) -> dict[str, Any]:
     }
 
 
+def _validate_lookahead(la: dict[str, Any]) -> dict[str, Any]:
+    """Validate the ``lookahead`` section (Requirements 26.1, 26.2, 26.13, 26.14)."""
+    start = _num("lookahead.temperatureStart", la["temperatureStart"], 0, lo_open=True)
+    end = _num("lookahead.temperatureEnd", la["temperatureEnd"], 0, lo_open=True)
+    if end > start:
+        raise ConfigError("lookahead.temperatureEnd", f"must not exceed lookahead.temperatureStart ({start})")
+    warm = la["warmStart"]
+    if not isinstance(warm, dict):
+        raise ConfigError("lookahead.warmStart", "must be an object")
+    return {
+        "searchRadius": _int("lookahead.searchRadius", la["searchRadius"], *RADIUS_RANGE),
+        "maxCandidates": _int("lookahead.maxCandidates", la["maxCandidates"], *MAX_CANDIDATES_RANGE),
+        "playMaxCandidates": _int("lookahead.playMaxCandidates", la["playMaxCandidates"], *MAX_CANDIDATES_RANGE),
+        "temperatureStart": start,
+        "temperatureEnd": end,
+        "temperatureDecayIterations": _int("lookahead.temperatureDecayIterations", la["temperatureDecayIterations"], 1),
+        "lambda": _num("lookahead.lambda", la["lambda"], 0, 1),
+        "gamesPerIteration": _int("lookahead.gamesPerIteration", la["gamesPerIteration"], 1),
+        "valueHidden": _int("lookahead.valueHidden", la["valueHidden"], 1, MAX_VALUE_HIDDEN),
+        "blocks": _int("lookahead.blocks", la["blocks"], 0, MAX_BLOCKS),
+        "channels": _int("lookahead.channels", la["channels"], 1, MAX_CHANNELS),
+        "warmStart": {
+            "method": _choice("lookahead.warmStart.method", warm["method"], WARM_START_METHODS),
+            "steps": _int("lookahead.warmStart.steps", warm["steps"], 0),
+            "games": _int("lookahead.warmStart.games", warm["games"], 1),
+        },
+    }
+
+
 def open_share_at(cfg: dict[str, Any], iteration: int) -> float:
     """Opening_Share of absolute iteration ``iteration`` (Requirement 22.18).
 
@@ -196,6 +240,10 @@ def validate_config(
             for sub in value:
                 if sub not in cfg[key]:
                     raise ConfigError(f"{key}.{sub}", "unknown field")
+            if key == "lookahead" and isinstance(value.get("warmStart"), dict):
+                value = dict(value)
+                warm = _section("lookahead.warmStart", value["warmStart"], set(cfg[key]["warmStart"]))
+                value["warmStart"] = {**cfg[key]["warmStart"], **warm}
             cfg[key].update(value)
         else:
             cfg[key] = value
@@ -203,6 +251,7 @@ def validate_config(
     out: dict[str, Any] = {}
     out["seed"] = _int("seed", cfg["seed"], 0, 2**32 - 1)
     out["iterations"] = _int("iterations", cfg["iterations"], 1)
+    out["trainer"] = _choice("trainer", cfg["trainer"], TRAINERS)
     out["trainingBudgetSeconds"] = _num("trainingBudgetSeconds", cfg["trainingBudgetSeconds"], 0, lo_open=True)
     base_game = game_defaults if game_defaults is not None else load_golden_default_game_config()
     out["game"] = _validate_game(cfg["game"], base_game)
@@ -241,9 +290,14 @@ def validate_config(
         "entropyWeight": _num("training.entropyWeight", tr["entropyWeight"], 0),
         "gradClip": _num("training.gradClip", tr["gradClip"], 0, lo_open=True),
         "amp": _bool("training.amp", tr["amp"]),
+        "normalizeAdvantages": _bool("training.normalizeAdvantages", tr["normalizeAdvantages"]),
+        "logpFloor": _logp_floor("training.logpFloor", tr["logpFloor"]),
+        "entropyWarn": _num("training.entropyWarn", tr["entropyWarn"], 0),
     }
     if out["training"]["replayWindow"] < out["training"]["batchSize"]:
         raise ConfigError("training.replayWindow", "must be at least training.batchSize")
+
+    out["lookahead"] = _validate_lookahead(cfg["lookahead"])
 
     out["openings"] = _validate_openings(cfg["openings"], out["maxTurns"])
 

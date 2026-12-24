@@ -1167,6 +1167,462 @@
         "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
         "timestamp": 1797806915739
       }
+    ],
+    "23.1 Add the new training fields, defaults and validation": [
+      {
+        "executionId": "83ce0707-6473-43fc-9e0e-c7755f2c68c8",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798006977309
+      },
+      {
+        "executionId": "83ce0707-6473-43fc-9e0e-c7755f2c68c8",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798006981881
+      },
+      {
+        "executionId": "83ce0707-6473-43fc-9e0e-c7755f2c68c8",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798007103630
+      }
+    ],
+    "23.2 Implement the bounded policy term in `policy_value_loss`": [
+      {
+        "executionId": "83ce0707-6473-43fc-9e0e-c7755f2c68c8",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798006977389
+      },
+      {
+        "executionId": "83ce0707-6473-43fc-9e0e-c7755f2c68c8",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798007107962
+      },
+      {
+        "executionId": "83ce0707-6473-43fc-9e0e-c7755f2c68c8",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798007188529
+      }
+    ],
+    "23.3 Add the logging, the entropy warning and the resume comparison": [
+      {
+        "executionId": "83ce0707-6473-43fc-9e0e-c7755f2c68c8",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798006977438
+      },
+      {
+        "executionId": "83ce0707-6473-43fc-9e0e-c7755f2c68c8",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798007192514
+      },
+      {
+        "executionId": "83ce0707-6473-43fc-9e0e-c7755f2c68c8",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798007490287
+      }
+    ],
+    "23.10 Add the diagnostic checker and run the 10-minute CUDA acceptance check": [
+      {
+        "executionId": "83ce0707-6473-43fc-9e0e-c7755f2c68c8",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798006977511
+      },
+      {
+        "executionId": "83ce0707-6473-43fc-9e0e-c7755f2c68c8",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798007494430
+      },
+      {
+        "executionId": "83ce0707-6473-43fc-9e0e-c7755f2c68c8",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798008246853
+      }
+    ],
+    "23.11 Update the README": [
+      {
+        "executionId": "83ce0707-6473-43fc-9e0e-c7755f2c68c8",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798006977559
+      },
+      {
+        "executionId": "83ce0707-6473-43fc-9e0e-c7755f2c68c8",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798008251198
+      },
+      {
+        "executionId": "83ce0707-6473-43fc-9e0e-c7755f2c68c8",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798008308830
+      }
+    ],
+    "24. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "83ce0707-6473-43fc-9e0e-c7755f2c68c8",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798006977626
+      },
+      {
+        "executionId": "83ce0707-6473-43fc-9e0e-c7755f2c68c8",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798008312848
+      },
+      {
+        "executionId": "83ce0707-6473-43fc-9e0e-c7755f2c68c8",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798009046087
+      }
+    ],
+    "25. Final checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "83ce0707-6473-43fc-9e0e-c7755f2c68c8",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798006977674
+      },
+      {
+        "executionId": "83ce0707-6473-43fc-9e0e-c7755f2c68c8",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798009050548
+      },
+      {
+        "executionId": "83ce0707-6473-43fc-9e0e-c7755f2c68c8",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798009247563
+      }
+    ],
+    "23. Bounded policy loss (Requirement 23)": [
+      {
+        "executionId": "83ce0707-6473-43fc-9e0e-c7755f2c68c8",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798008308903
+      }
+    ],
+    "26.1 Export the Evo Bot candidate generator and add afterstate golden cases": [
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798059378126
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798059383632
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798059881021
+      }
+    ],
+    "26.2 Implement the Python afterstate generation and the value network module": [
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798059378223
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798059886550
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798060034480
+      }
+    ],
+    "26.3 Implement and run the throughput benchmark": [
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798059378286
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798060039826
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798060291551
+      }
+    ],
+    "26.4 Throughput decision gate: report to the user": [
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798059378357
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798060351261
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798060355876
+      }
+    ],
+    "26.5 Add the afterstate-value model kind to the shared package": [
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798059378431
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798059886873
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798060035484
+      }
+    ],
+    "26.6 Implement the Lookahead_Chooser": [
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798059378485
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798060360922
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798060964819
+      }
+    ],
+    "26.7 Wire the new kind into the client": [
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798059378532
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798060972377
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798061509963
+      }
+    ],
+    "26.8 Support the new kind in the Arena, the latency benchmark and finalize": [
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798059378588
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798061520874
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798062395689
+      }
+    ],
+    "26.9 Export the afterstate-value artifact from Python and check cross-language parity": [
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798059378653
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798060973508
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798061510948
+      }
+    ],
+    "26.10 Add the `trainer` and `lookahead` configuration": [
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798059378732
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798060361413
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798060965807
+      }
+    ],
+    "26.11 Implement lookahead self-play and TD(lambda) targets": [
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798059378797
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798060973809
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798061512239
+      }
+    ],
+    "26.12 Implement the Lookahead_Trainer loop": [
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798059378864
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798061521533
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798062396514
+      }
+    ],
+    "26.13 Implement the optional warm start": [
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798059378922
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798062400958
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798062831584
+      }
+    ],
+    "26.22 Write the loader, configuration and trainer smoke tests": [
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798059378983
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798062836492
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798063239011
+      }
+    ],
+    "26.23 Run the latency benchmark for the lookahead RL Bot": [
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798059379040
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798063243951
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798063412438
+      }
+    ],
+    "26.24 Run the 10-minute CUDA acceptance check and a quick Arena": [
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798059379093
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798063417694
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798064667300
+      }
+    ],
+    "26.25 Update the README": [
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798059379152
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798064672448
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798064749345
+      }
+    ],
+    "27. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798059379209
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798064756696
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798065866869
+      }
+    ],
+    "28. Final checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798059379273
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798065871761
+      },
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798066148988
+      }
+    ],
+    "26. Lookahead RL Bot (afterstate value player, Requirements 24 to 29)": [
+      {
+        "executionId": "5d06194f-0add-4d37-a3e7-017303b551ac",
+        "chatSessionId": "sess_eb43b102-4244-4dc6-9705-cdc498881655",
+        "timestamp": 1798064749453
+      }
     ]
   }
 }

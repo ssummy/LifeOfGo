@@ -28,6 +28,7 @@ import type { PolicyValueManifest } from '@go-life/learned';
 import { buildCases, stateFromSpec } from './cases';
 import type { CaseSize, RecordedCase } from './cases';
 import { GAMES_SEED, buildGames } from './games';
+import { buildAfterstates } from './afterstate';
 import { buildOpenings } from './openings';
 import type { GoldenGame } from './games';
 
@@ -38,7 +39,7 @@ export const ARTIFACT_SEED = 424242;
 const ENCODER_POSITIONS_PER_SIZE = 40;
 const ENCODER_CASES_PER_SIZE = 10;
 
-export const GOLDEN_FILES = ['meta.json', 'cases.json', 'games.json', 'encoder.json', 'artifact.json', 'openings.json'] as const;
+export const GOLDEN_FILES = ['meta.json', 'cases.json', 'games.json', 'encoder.json', 'artifact.json', 'openings.json', 'afterstate.json'] as const;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const FIXTURE_DIR = join(HERE, '..', '..', 'fixtures', 'golden');
@@ -201,6 +202,7 @@ export async function buildGoldenFiles(): Promise<Record<(typeof GOLDEN_FILES)[n
     'encoder.json': canonicalJson(encoder),
     'artifact.json': canonicalJson(artifact),
     'openings.json': canonicalJson(openings),
+    'afterstate.json': canonicalJson(await buildAfterstates()),
   };
 }
 

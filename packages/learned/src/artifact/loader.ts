@@ -1,7 +1,10 @@
 import { sha256Hex } from '../sha256';
-import { validateArchitecture, weightCount } from './layers';
+import { validateAfterstateArchitecture, validateArchitecture, weightCount } from './layers';
 import {
+  AFTERSTATE_MAX_CANDIDATES_RANGE,
+  AFTERSTATE_RADIUS_RANGE,
   parseManifest,
+  type AfterstateValueManifest,
   type HeuristicManifest,
   type LearnedPlayerId,
   type ModelKind,
@@ -32,11 +35,13 @@ export type LoadFailureReason =
 
 export type LoadedModel =
   | { manifest: PolicyValueManifest; weights: Float32Array }
+  | { manifest: AfterstateValueManifest; weights: Float32Array }
   | { manifest: HeuristicManifest; weights: Float32Array };
 
 export interface LoadExpectation {
   player: LearnedPlayerId;
-  kind: ModelKind;
+  /** The accepted kind, or the accepted kinds of the owner. */
+  kind: ModelKind | readonly ModelKind[];
   sizeCapBytes: number;
 }
 
@@ -67,8 +72,9 @@ export async function loadArtifact(source: ArtifactSource, expected: LoadExpecta
   if (!parsed.ok) return fail(parsed.reason, parsed.detail);
   const manifest = parsed.manifest;
 
-  if (manifest.kind !== expected.kind) {
-    return fail('kind-mismatch', `manifest kind ${manifest.kind} is not ${expected.kind}`);
+  const accepted: readonly ModelKind[] = Array.isArray(expected.kind) ? expected.kind : [expected.kind as ModelKind];
+  if (!accepted.includes(manifest.kind)) {
+    return fail('kind-mismatch', `manifest kind ${manifest.kind} is not ${accepted.join(' or ')}`);
   }
   if (manifest.player !== expected.player) {
     return fail('owner-mismatch', `manifest belongs to ${manifest.player}, not ${expected.player}`);
@@ -81,7 +87,21 @@ export async function loadArtifact(source: ArtifactSource, expected: LoadExpecta
   }
 
   let expectedCount: number;
-  if (manifest.kind === 'policy-value') {
+  if (manifest.kind === 'afterstate-value') {
+    if (manifest.encodingVersion !== ENCODING_VERSION) {
+      return fail('encoding-version', `encoding ${manifest.encodingVersion} is not ${ENCODING_VERSION}`);
+    }
+    const { radius, maxCandidates } = manifest.search;
+    if (radius < AFTERSTATE_RADIUS_RANGE[0] || radius > AFTERSTATE_RADIUS_RANGE[1]) {
+      return fail('architecture', `search.radius ${radius} is outside ${AFTERSTATE_RADIUS_RANGE.join('..')}`);
+    }
+    if (maxCandidates < AFTERSTATE_MAX_CANDIDATES_RANGE[0] || maxCandidates > AFTERSTATE_MAX_CANDIDATES_RANGE[1]) {
+      return fail('architecture', `search.maxCandidates ${maxCandidates} is outside ${AFTERSTATE_MAX_CANDIDATES_RANGE.join('..')}`);
+    }
+    const arch = validateAfterstateArchitecture(manifest.layers, manifestBytes);
+    if (!arch.ok) return fail('architecture', arch.detail);
+    expectedCount = weightCount(manifest.layers);
+  } else if (manifest.kind === 'policy-value') {
     if (manifest.encodingVersion !== ENCODING_VERSION) {
       return fail('encoding-version', `encoding ${manifest.encodingVersion} is not ${ENCODING_VERSION}`);
     }

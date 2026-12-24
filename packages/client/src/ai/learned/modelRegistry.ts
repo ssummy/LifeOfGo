@@ -70,7 +70,7 @@ export class ModelRegistry {
     try {
       const result = await loadArtifact(this.source(player), {
         player,
-        kind: player === 'rl-bot' ? 'policy-value' : 'heuristic-weights',
+        kind: player === 'rl-bot' ? ['policy-value', 'afterstate-value'] : 'heuristic-weights',
         sizeCapBytes: SIZE_CAP_BYTES[player],
       });
       if (result.ok) return { state: 'ready', model: result.model };

@@ -1,6 +1,7 @@
 {
   "seed": 1,
-  "iterations": 100,
+  "trainer": "lookahead",
+  "iterations": 1000,
   "trainingBudgetSeconds": 14400,
   "game": {},
   "maxTurns": 300,
@@ -22,22 +23,43 @@
   },
   "training": {
     "batchSize": 256,
-    "replayWindow": 200000,
-    "replayRatio": 2,
-    "learningRate": 0.001,
+    "replayWindow": 20000,
+    "replayRatio": 1,
+    "learningRate": 0.0003,
     "weightDecay": 0.0001,
     "valueLossWeight": 1.0,
     "entropyWeight": 0.01,
     "gradClip": 5.0,
-    "amp": false
+    "amp": false,
+    "normalizeAdvantages": true,
+    "logpFloor": -6.907755278982137,
+    "entropyWarn": 0.5
+  },
+  "lookahead": {
+    "searchRadius": 2,
+    "maxCandidates": 16,
+    "playMaxCandidates": 32,
+    "temperatureStart": 0.5,
+    "temperatureEnd": 0.1,
+    "temperatureDecayIterations": 100,
+    "lambda": 0.8,
+    "gamesPerIteration": 128,
+    "valueHidden": 32,
+    "blocks": 2,
+    "channels": 16,
+    "warmStart": {
+      "method": "off",
+      "steps": 0,
+      "games": 200
+    }
   },
   "openings": {
     "enabled": true,
     "libraryPath": "runs/openings/library-19.json",
-    "openingShare": 0.5,
+    "openingShare": 0.9,
     "schedule": "linear",
-    "openingShareFloor": 0.1,
-    "decayIterations": 40,
+    "openingShareFloor": 0.5,
+    "decayIterations": 200,
     "stepIteration": 20,
     "plyRange": [20, 120],
     "shortGamePlies": 30

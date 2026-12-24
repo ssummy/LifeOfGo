@@ -1,10 +1,13 @@
 import { SIZE_CAP_BYTES } from '../constants';
 import { sha256Hex } from '../sha256';
 import { FEATURE_SET_PREFIX, parseFeatureSetVersion } from './loader';
-import { validateArchitecture, weightCount } from './layers';
+import { validateAfterstateArchitecture, validateArchitecture, weightCount } from './layers';
 import {
+  AFTERSTATE_MAX_CANDIDATES_RANGE,
+  AFTERSTATE_RADIUS_RANGE,
   serializeManifest,
   validateManifest,
+  type AfterstateValueManifest,
   type HeuristicManifest,
   type ModelManifest,
   type PolicyValueManifest,
@@ -47,7 +50,23 @@ export async function exportArtifact(sink: ArtifactSink, req: ExportRequest): Pr
   };
   const f = req.manifest;
   let manifest: ModelManifest;
-  if (f.kind === 'policy-value') {
+  if (f.kind === 'afterstate-value') {
+    if (f.player !== 'rl-bot') throw new Error('afterstate-value artifacts belong to rl-bot');
+    const m: AfterstateValueManifest = { ...f, ...common, sizeCapBytes: SIZE_CAP_BYTES['rl-bot'] };
+    const arch = validateAfterstateArchitecture(m.layers);
+    if (!arch.ok) throw new Error(`invalid architecture: ${arch.detail}`);
+    if (weights.length !== weightCount(m.layers)) {
+      throw new Error(`expected ${weightCount(m.layers)} weights for the layers, got ${weights.length}`);
+    }
+    const { radius, maxCandidates } = m.search;
+    if (radius < AFTERSTATE_RADIUS_RANGE[0] || radius > AFTERSTATE_RADIUS_RANGE[1]) {
+      throw new Error(`search.radius must be in ${AFTERSTATE_RADIUS_RANGE.join('..')}`);
+    }
+    if (maxCandidates < AFTERSTATE_MAX_CANDIDATES_RANGE[0] || maxCandidates > AFTERSTATE_MAX_CANDIDATES_RANGE[1]) {
+      throw new Error(`search.maxCandidates must be in ${AFTERSTATE_MAX_CANDIDATES_RANGE.join('..')}`);
+    }
+    manifest = m;
+  } else if (f.kind === 'policy-value') {
     if (f.player !== 'rl-bot') throw new Error('policy-value artifacts belong to rl-bot');
     const m: PolicyValueManifest = { ...f, ...common, sizeCapBytes: SIZE_CAP_BYTES['rl-bot'] };
     const arch = validateArchitecture(m.layers);

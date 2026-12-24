@@ -10,7 +10,7 @@ import pytest
 from hypothesis import settings
 
 GOLDEN_DIR = Path(__file__).resolve().parents[2] / "fixtures" / "golden"
-GOLDEN_FILES = ("meta", "cases", "games", "encoder", "artifact", "openings")
+GOLDEN_FILES = ("meta", "cases", "games", "encoder", "artifact", "openings", "afterstate")
 
 # Properties 27 to 30 use at least 100 examples; derandomize so failures reproduce.
 settings.register_profile("go-life", max_examples=100, derandomize=True, deadline=None)

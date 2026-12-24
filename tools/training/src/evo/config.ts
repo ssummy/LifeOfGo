@@ -3,6 +3,11 @@
  * field throws an `EvoConfigError` that names it (Requirement 7.21).
  */
 import { cpus } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** `tools/training/checkpoints/evo-bot`, resolved from this file so the default does not depend on the working directory. */
+export const DEFAULT_EVO_CHECKPOINT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'checkpoints', 'evo-bot');
 
 export interface EvoConfig {
   seed: number;
@@ -55,7 +60,7 @@ export function defaultEvoConfig(): EvoConfig {
     sigmaDecay: 0.98,
     maxCandidates: 80,
     workers: defaultWorkers(),
-    checkpointDir: 'tools/training/checkpoints/evo-bot',
+    checkpointDir: DEFAULT_EVO_CHECKPOINT_DIR,
   };
 }
 

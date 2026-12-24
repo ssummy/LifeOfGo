@@ -13,6 +13,8 @@ RL Bot self-play runs on the GPU. A Python port of the Engine rules (`pyengine`)
 
 Training, evaluation and labeling live outside the client bundle. Code that the trainers and the browser must agree on (position encoding, features, artifact format, checksum, inference) lives in one new workspace package, `@go-life/learned`, imported by the client and by the training tools, so the "same shared code" rule in Requirement 8.3 holds by construction.
 
+**Update: lookahead RL Bot.** After two measured policy-gradient runs that did not produce a competitive player (see section 11), RL Bot gains a second model kind, `afterstate-value`. The lookahead RL Bot applies each candidate move with the Engine and ranks the results with a small value network, in the manner of Evo Bot's one-ply search. The earlier policy-value network, trainer and artifact stay available, and the manifest kind selects the chooser. Section 11 describes the move choice, the network, the artifact, the trainer, the throughput measurement and the optional warm start.
+
 ### Design decisions
 
 | Decision | Choice | Rationale |
@@ -661,10 +663,12 @@ The Node reference game (`playGame(masterSeed, iteration, gameIndex, net, cfg)` 
 logits = policy logits (361) + pass logit, masked: occupied points and, when the flag is clear, pass
 logp   = log_softmax(logits / temperature)[action]
 v      = value head, z = reward
-loss   = mean( -(z - v.detach()) * logp ) + c_v * mean((v - z)^2) - c_e * entropy
+loss   = mean( -(z - v.detach()) * logp ) + c_v * mean((v - z)^2) - c_e * entropy      # original formula
 ```
 
-Defaults: Adam, learning rate 1e-3, weight decay 1e-4, `c_v = 1.0`, `c_e = 0.01`, gradient clip 5.0, `trainSteps = ceil(newSamples * replayRatio / batch)` with `replayRatio = 2`. `fp32` by default. When `amp: true`, autocast covers only the network forward pass, and the loss and the exported weights stay fp32 (Requirement 6.22).
+The policy term above is the original formula. It is unbounded below and caused the entropy collapse of the first full run. Section 10 (Requirement 23) replaces it by a normalized, floored term, and it keeps the original formula as the special case `normalizeAdvantages = false`, `logpFloor = -inf`.
+
+Defaults (after section 10): Adam, learning rate 3e-4, weight decay 1e-4, `c_v = 1.0`, `c_e = 0.01` (the first diagnostic used 0.02), gradient clip 5.0, `trainSteps = ceil(newSamples * replayRatio / batch)` with `replayRatio = 1`, replay window 20000 samples (about two iterations of 128 games). `fp32` by default. When `amp: true`, autocast covers only the network forward pass, and the loss and the exported weights stay fp32 (Requirement 6.22).
 
 **Budget, checkpoints and logging.**
 
@@ -921,6 +925,150 @@ Per ply nothing else changes: encode, forward, mask, sample, step, record. Diffe
 **Checkpoints.** `meta.json` gains `openings: { enabled, librarySha256, config }`. Resume compares the recorded `librarySha256` with the file on disk and exits with both paths and hashes on a mismatch, writing nothing (Requirement 22.28, 22.29). A checkpoint written before this change has no `openings` field and is treated as `enabled: false`. Resuming it with a positive share is therefore a mismatch and exits with a message that says so, which avoids mixing data from two regimes in one resumed run.
 
 **README.** `tools/training/README.md` gains a "Seeded openings" section: the generate command, the default values, how to disable them (`openings.enabled: false` or `openingShare: 0`), the rationale and the measured numbers (about 17 plies untrained from the empty board, about 241 plies and 40 stones for Proliferator versus Proliferator) (Requirement 22.34).
+
+### 10. Bounded policy loss (Requirement 23)
+
+**Measured problem.** In the 4-hour run (100 iterations, 72 minutes), `policyLoss` went from -0.4 to between -100 and -435 and the entropy fell to about 0.1. The Arena result was 0 of 50 against UCT MCTS, 35% against Bob, 30% against Proliferator and 0 of 100 against Evo Bot. A 10-minute diagnostic with `replayWindow` 20000, `openingShare` 0.9 (floor 0.5) and `entropyWeight` 0.02 kept games at 130 to 180 plies, and the entropy still fell from 2.3 to 0.5 in 4 iterations with `policyLoss` reaching -24. So the collapse is caused by the unbounded term `-(z - v.detach()) * logp`, and not only by replay staleness. White wins 86% to 100% of the self-play games and the value loss stays at about 0.3 to 0.6, so advantages are large and signed by color.
+
+**Why it diverges.** For a record with advantage `a < 0`, the term is `|a| * logp`, which decreases without limit as `logp -> -inf`. Gradient descent keeps pushing the probability of already unlikely losing moves toward zero. The softmax then moves mass onto a few moves and the entropy falls. The entropy bonus (`c_e = 0.01`) has a gradient that is small against advantages of size 1 and more, so it cannot hold the policy.
+
+**Design decisions.**
+
+| Decision | Choice | Rationale |
+| --- | --- | --- |
+| Advantage scale | Per-batch normalization over the Valid_Policy_Records, behind `training.normalizeAdvantages` (default true). | Removes the color bias in the mean (a batch dominated by White wins has a mean advantage far from 0 for both colors) and fixes the scale at 1, so `learningRate` has the same meaning across iterations. |
+| Bound | Log-probability floor `training.logpFloor` (default `log(1e-3)`). For `a < 0` the term uses `max(logp, floor)`. | A move that is already below 0.1% stops being pushed down. The term is bounded and has zero gradient there. |
+| Positive advantages | Unchanged: `-a * logp >= 0`. | The term is bounded below by 0 and a likely good move cannot lower the loss without bound. |
+| Alternatives not chosen | Larger entropy weight alone; KL penalty to the previous policy; PPO clipped ratio. | The first only delays the collapse (diagnostic run). The second needs the previous policy (a second forward pass and stored logits). The third needs old log-probabilities in the replay record and several epochs per batch, which changes the replay record format. |
+
+**Loss, written for implementation.** Let `V` be the Valid_Policy_Records of the batch, `n = |V|` (at least 1 for the division), `adv_i = z_i - v_i.detach()`.
+
+```
+mu, sigma = mean(adv_V), std_population(adv_V)          # logged as advMean, advStd (before normalization)
+a_i  = (adv_i - mu) / (sigma + 1e-8)  if normalizeAdvantages else adv_i
+lp_i = logp_i
+cut_i = (a_i < 0) and (lp_i < logpFloor)                 # Floor_Cut_Record
+term_i = -a_i * lp_i               if a_i >= 0
+term_i = -a_i * max(lp_i, logpFloor)   if a_i < 0        # torch.clamp(lp_i, min=logpFloor): zero gradient where lp_i < logpFloor
+policy_loss = sum_V(term_i) / n
+policyCutFraction = sum_V(cut_i) / n
+loss = policy_loss + c_v * value_loss - c_e * entropy_mean       # value and entropy terms unchanged
+```
+
+**The bound.** For `a_i >= 0`, `term_i = a_i * |lp_i| >= 0` because `lp_i <= 0`. For `a_i < 0`, `term_i = |a_i| * max(lp_i, F) >= |a_i| * F = -|a_i| * |F|`, where `F = logpFloor <= 0`. Therefore `policy_loss >= -max_V |a_i| * |F|`. With normalized advantages, `|a_i| <= sqrt(n - 1)` for `n` records (a property of the population standard deviation), so the worst case with `F = log(1e-3)` and `n = 256` is about -110. This worst case needs one record with an extreme advantage and all negative records at the floor, so it is loose. The practical bound is the per-batch one, `max|a_i| * 6.9`, and normalized advantages of a two-outcome game are mostly within 1 to 3, which gives about -7 to -21. The previous values of -100 to -435 came from raw advantages with no floor, and the per-batch bound is what the acceptance check compares against. With `F = -inf` the bound does not hold, and the term is the original one (Requirement 23.7).
+
+**Details.**
+- `torch.clamp(logp, min=F)` passes zero gradient for `logp < F` and gradient 1 at `logp == F` and above. The cut test uses strict `<`, so a record exactly on the floor counts as not cut. The tests build records away from the equality.
+- `a_i < 0` is decided after normalization, so the floor acts on the sign of the normalized advantage. With normalization off it acts on the raw `z - v`.
+- The statistics `advMean` and `advStd` are those of step 1 of the formula (before normalization) and are computed whether or not normalization is on, so the log shows how large and how biased the raw advantages are. They are floats in `terms`, like the existing `policyLoss`.
+- A batch with fewer than 2 Valid_Policy_Records has `sigma = 0`, so `a_i = 0` and the policy term is 0. This is not an error.
+- Valid-record masking, the pass flag, `temperature` and the entropy term are unchanged.
+
+**Configuration** (`config.py`, `config.default.json`, `training` section; validation in the existing style with dotted names):
+
+| Field | Type and range | Default |
+| --- | --- | --- |
+| `training.normalizeAdvantages` | boolean | true |
+| `training.logpFloor` | number at most 0, or `-Infinity` | `log(0.001)` (-6.907755...), written as a literal number in JSON |
+| `training.entropyWarn` | number at least 0 | 0.5 |
+
+Changed defaults: `training.replayRatio` 1 (was 2), `training.learningRate` 3e-4 (was 1e-3), `training.replayWindow` 20000 (was 200000, about two iterations of samples at 128 games of about 80 recorded plies; it must stay at least `training.batchSize`), `openings.openingShare` 0.9 (was 0.5), `openings.openingShareFloor` 0.5 (was 0.1), `openings.decayIterations` 200 (was 40), `iterations` 1000 (was 100, so that `trainingBudgetSeconds` is the stopping rule). The Python literal `-Infinity` is accepted by `json.load`, and `_num` is extended with a flag that allows it for `logpFloor` only. A value of NaN or a positive number names `training.logpFloor`.
+
+**Logging** (`train.py`, `finish_iteration`). The per-iteration JSON line gains `advMean`, `advStd` (mean over the training steps of the iteration of the batch statistics, before normalization), `policyCutFraction` (mean over the steps) and keeps `entropy` and `policyLoss`. `policyLoss` is also reported as its minimum over the steps, `policyLossMin`, together with `policyBound` (the largest `max|a_i| * |F|` over the steps), so the bound is visible and `policyLossMin >= -policyBound` can be read from one line. When the iteration `entropy` is below `training.entropyWarn`, a warning line states the entropy, the threshold and the iteration, in the same style as the short-game warning. The warning is a pure function of the entropy and the threshold, `entropy_warning(entropy, threshold, iteration)`, which returns `None` or the line.
+
+**Resume and checkpoints.** `check_resume_config` already compares every flattened config field except the set `RESUME_MAY_DIFFER` and the `openings.` prefix, so `training.normalizeAdvantages` and `training.logpFloor` are compared as soon as they exist in the config, and a checkpoint written without them fails with `config field 'training.logpFloor' is -6.9..., but the checkpoint was written with None`. This message names the field and both values, and nothing is written (Requirement 23.13). The same applies to `training.learningRate`, `training.replayRatio` and the other already compared fields. `training.entropyWarn` is added to `RESUME_MAY_DIFFER` because it only controls a log line (Requirement 23.14). `-inf` compares equal to `-inf` in Python, so a run with the floor off resumes with the floor off. The old `rl-bot` checkpoint therefore cannot be resumed under the new defaults, and the README tells the user to start a fresh run with a new checkpoint directory.
+
+**Acceptance check.** A manual 10-minute CUDA diagnostic with the new defaults, run as `python -m tools.training.rl.train --config <file with trainingBudgetSeconds 600> --checkpoint-dir <new dir> --run-dir <new dir>` (the flags of `parse_args`; the budget has no flag of its own). Pass criteria: the mean entropy of the iteration 5 line is at least 1.0, and no `policyLoss` of the first 5 iterations is below the bound of Requirement 23.6, for which the trainer also logs `policyBound` (`max|a_i| * |F|` of the worst batch step of the iteration). The numbers are written into the README. This is a measurement and not a CI test, and it does not guarantee that training reaches the strength bars.
+
+**README.** `tools/training/README.md` gains a "Bounded policy loss" section under "Train RL Bot": the change, the measured numbers above, the meaning of `advMean`, `advStd`, `policyCutFraction`, `entropy` and the entropy warning, the new defaults, and the statement that the previous `rl-bot` checkpoint cannot be resumed (use a new `--checkpoint-dir`).
+
+### 11. Lookahead RL Bot: afterstate value player (Requirements 24 to 29)
+
+**Background (measured).** The policy-gradient RL Bot did not work. The old loss collapsed (4 h, 100 iterations: `policyLoss` to -435, entropy about 0.1, Arena 0/50 against UCT MCTS, 35% against Bob, 30% against Proliferator, 0/100 against Evo Bot; this is the shipped, experimental `rl-bot` model). The bounded loss of section 10 was stable but did not learn (4 h, 159 iterations, about 20,000 games: entropy stayed at 5.25 to 5.5, close to uniform over about 300 points; quick Arena 11% against Bob, 6% against Proliferator, 0/20 against Evo Bot; not shipped). White wins 86% to 99% of the self-play games, so one result per game says little about one move. Evo Bot, a one-ply lookahead with about 32 weights, beats Bob 96%, Proliferator 97% and UCT MCTS 24%. The lesson used here is that one-ply lookahead through the Engine is a strong base, so RL Bot keeps it and learns only the evaluation.
+
+**Why an afterstate value helps.**
+- *The comparison cancels bias.* All candidates of one position are scored by the same network on positions that differ by one move. A constant offset in the value caused by color or komi (White wins most games) is added to every candidate and does not change the ranking. The policy network instead had to produce absolute move preferences from a color-signed signal.
+- *The Engine does the rules.* Captures, suicide, superko and the Life generation are inside `applyAction`. The network never has to learn what a capture or a Life death does. It judges the resulting board.
+- *Terminal results are exact.* A candidate that ends the game gets WIN_SCORE, LOSS_SCORE or DRAW_SCORE from the Engine, as in Evo Bot.
+- *Denser, local credit.* Each ply trains on the value of the position that was chosen, with TD(lambda) targets that bootstrap from later values, so the target is not only the one noisy result of the game.
+
+**Move choice (TypeScript, `packages/learned/src/players/lookaheadMove.ts`).**
+
+```
+lookaheadMove(state, model, manifest, rng):
+  cands = evoCandidates(state.board, manifest.search.radius, manifest.search.maxCandidates)   // reused, exported from evoMove.ts
+  if passAllowed(state, manifest.policy.passMinTurn) or cands is empty: cands.push(PASS)
+  for c in cands:
+    r = applyAction(state, c)                  // Engine, includes Life
+    if r rejected: skip
+    if r.status == finished: score = WIN/LOSS/DRAW from the mover's viewpoint (terminalScore, as Evo Bot)
+    else: pending.push(r.state)
+  values = model.forwardBatch(expand(encodePacked(s)) for s in pending)   // one call, in [-1, 1]
+  score(c) = -values[i]                         // Value_Perspective
+  non-finite scores are dropped; none left -> fallback 'non-finite'
+  return selectBest(scores, cands, always legal, rng)    // same tie-break as Evo Bot
+```
+
+`evoCandidates` is the existing Evo Bot generator: empty points within Chebyshev `radius` of any stone, ranked by occupied Moore neighbors and then distance to the center, capped at `maxCandidates`, with the empty board giving the point nearest the center. The pass rule is the one of the RL Bot (`passMinTurn`, or no placement is legal), not Evo Bot's always-evaluated pass, so the manifest carries both `search` (`radius`, `maxCandidates`) and `policy.passMinTurn`. The same `selectBest` is used as in Evo Bot, so terminal ranking and tie-breaks are shared code. Every candidate was accepted by `applyAction` already, so the final guard of the dispatch only protects against code errors.
+
+**Value perspective (single convention).** The afterstate `s'` is the Engine state after the move, so the player to move in `s'` is the opponent of the mover (the Engine also applies the Life generation if the move triggers it). `s'` is encoded by the unchanged `enc-v1` function, which encodes "own" and "enemy" relative to the player to move. The network output `v(s') in [-1, 1]` (tanh) is the expected result for the player to move in `s'`. The candidate score is `-v(s')`. Python and TypeScript both use `encodePacked`/`pyengine.encode` on the Engine's returned state and negate in the same place. The manifest field `valuePerspective` is `"to-move-negated"`, so a future change of the convention cannot load by accident. Golden vectors fix the packed bits and the expanded tensor of afterstates and the value of a fixture network.
+
+**Network.** Reuses the stem, residual block and value head layer kinds of the policy-value network (`packages/learned/src/net`), with the policy head removed. Default: stem 9 to 16 channels, 2 residual blocks of 16 channels, value head with global pooling and a hidden layer of 32 (at most `MAX_VALUE_HIDDEN`), tanh output. Limits stay at 4 blocks and 32 channels. Cost estimate: stem about 1.3k multiply-adds per point, a block with two 3x3 convs of 16 channels about 4.6k each, so about 10.5k per point and 3.8M per 19x19 position, against about 27.5M for 4 blocks of 32 channels (which measures about 20 ms in TypeScript). The expected cost is therefore about 3 ms per forward pass, and 32 candidates cost about 100 ms plus 32 `applyAction` calls. The estimate is close to the 100 ms target. The latency benchmark decides, and the levers in order are: fewer candidates (24, 16), 12 channels, then a recorded budget of up to 300 ms (Requirement 14 criterion 8). A batched `forwardBatch` shares the weight setup and the buffers across the candidates, and an implementation task measures whether it is faster than a loop (the outputs must be equal either way).
+
+**Artifact and loader.** New `ModelKind` value `"afterstate-value"` with a new `AfterstateValueManifest`: the common fields of `ManifestBase`, `encodingVersion` (`enc-v1`), `layers`, `search: { radius, maxCandidates }`, `policy: { passMinTurn }`, `valuePerspective`. Size cap `SIZE_CAP_BYTES['rl-bot']` (1 MB) is unchanged. `LoadExpectation` for `rl-bot` lists the accepted kinds (`policy-value`, `afterstate-value`), `evo-bot` only `heuristic-weights`, and the loader returns a `LoadedModel` variant per kind. `modelRegistry` stores the loaded model with its kind, and `learnedAction` chooses `rlMove` or `lookaheadMove` by kind. The policy-value path is untouched, so the shipped model works until it is replaced. `modelInfo` reads `experimental` and `supportedSizes` from either kind. The Arena agent factory, the latency benchmark and `finalize` look the kind up from the manifest. A validation of `search.radius` (1 to 4), `search.maxCandidates` (1 to 128), the architecture limits and `valuePerspective` rejects bad manifests with the usual load failure reasons.
+
+**Python side (`tools/training/rl`).**
+
+| Module | Content |
+| --- | --- |
+| `afterstate.py` | `AfterstateValueNet` (the same layers as the TypeScript network, BatchNorm folded at export like the policy net), `candidate_sets(batch, radius, K)` (a tensor port of `evoCandidates`, same order), `afterstates(batch, cands)` (B x K applications by the Python_Engine, a legality mask, terminal flags and terminal results), `encode_afterstates`. |
+| `lookahead.py` | Batched self-play: per ply, one `afterstates` call, one forward pass over the B x K afterstates (illegal and terminal slots are masked out of the forward pass by compaction), scoring, softmax selection, recording of chosen afterstate encodings, TD(lambda) target computation at game end, openings, per-game RNG streams. |
+| `lookahead_train.py` or a `trainer: "lookahead"` branch of `train.py` | Iteration loop, replay of (encoding, target) records, MSE steps, logging, checkpointing, export. Shares config loading, the conformance gate, the budget, OOM handling and exit codes with `train.py`. |
+| `warmstart.py` | Optional Warm_Start (below). |
+| `bench_lookahead.py` | The throughput benchmark of Requirement 27. |
+| `export.py` | Writes the `afterstate-value` artifact; bytes equal those of the TypeScript exporter. |
+
+The candidate generator is a tensor port, so its order is part of the golden vectors (`candidates` cases in the afterstate golden file). Candidate ranking (occupied neighbors, then distance to center, with the index as the last tiebreak, as in the TypeScript code) is computed on the batch with a stable sort.
+
+**Self-play and exploration.** Defaults: `gameBatchWidth` 64, training candidate cap K = 16 (play uses 32; a smaller K makes games cheaper and the value is learned on the candidates that rank highest by the shared proxy, which is also where the play-time choice is made), search radius 2. Each ply, the chooser of section 11 is run on the batch, except that the pick is sampled instead of taken greedily:
+
+- a winning terminal candidate is always played (ties by the per-game stream);
+- a drawing terminal candidate gets score 0, a losing terminal candidate is excluded unless every candidate loses;
+- among the others, the probability is `softmax(score / tau)`, with `tau` falling linearly from 0.5 to 0.1 over `temperatureDecayIterations` (default 100).
+
+Why softmax and not epsilon-greedy: the values live in [-1, 1] and good moves often differ by 0.05 to 0.2. A temperature of 0.5 to 0.1 explores moves that the network rates close to the best and rarely plays moves it rates much worse. Epsilon-greedy would play a uniformly random candidate with probability epsilon, and in a Go position most candidates are clearly worse, so the game is dominated by blunders and the targets get noisy. The cost is one more hyperparameter (the schedule), and the mean chosen value and the game length in the log show whether it fits.
+
+**Targets (TD(lambda), lambda 0.8, discount 1).** Let `a_t` be the chosen afterstate at ply `t` of a game with `T` network plies, `u_t = -v(a_t)` the value for the mover at `t` (stored at play time), and `z_t` the game result from the viewpoint of the mover at `t` (+1, 0, -1; `scoreArea` at `maxTurns`). The target for the value of `a_t` from the perspective of the player to move in `a_t` (the opponent) is `-G_t`, where the lambda-return of the mover is computed backwards:
+
+```
+G_T = z_T
+G_t = (1 - lambda) * (-u_{t+1}) + lambda * (-G_{t+1})        for t < T
+target(a_t) = -G_t        // value for the player to move in a_t
+```
+
+The minus signs convert the next ply's viewpoint (the opponent) back to the mover at `t`. With `lambda = 1` the target is the plain outcome, with `lambda = 0` it is the negated next chosen value (one-step TD). Opening plies are not recorded, as in section 9, so the first recorded ply of a game that starts from an opening has no predecessor and the chain starts at its own ply. Targets are clipped to [-1, 1]. Why lambda 0.8: Monte Carlo targets carry the full noise of one result per game, which the measured runs showed to be too little information, and one-step targets bootstrap from an untrained network and propagate the result slowly through a 150-ply game. With lambda 0.8 the weight of a result 10 plies away is 0.8^10 = 0.11, so the credit reaches about the last 10 to 20 plies, while earlier plies learn mostly from bootstrapped values. If the targets look unstable in the acceptance run, `lambda` is a config field and 1.0 gives Monte Carlo.
+
+Because only the chosen afterstates are trained, the value is learned on positions that the player actually reaches, and the comparison between candidates that were not played is learned only through later visits. The softmax exploration is what puts near-best candidates into the data. The design accepts this limitation, and the Warm_Start and the acceptance run are the checks.
+
+**Loss and optimizer.** MSE between the network output (tanh) and the target, Adam, `training.learningRate` 3e-4, batch size 256, `training.replayWindow` 60000 afterstates (about 1.5 iterations of 128 games of about 150 plies, because TD targets computed from older values go stale), `training.replayRatio` 1. Iteration: 128 games (`lookahead.gamesPerIteration`, two Game_Batches of 64). No policy head, entropy term or advantage exists in this mode.
+
+**Config.** New section `lookahead` in `config.default.json`: `searchRadius` 2, `maxCandidates` 16 (training), `playMaxCandidates` 32 (written to the manifest), `temperatureStart` 0.5, `temperatureEnd` 0.1, `temperatureDecayIterations` 100, `lambda` 0.8, `gamesPerIteration` 128, `valueHidden` 32, `blocks` 2, `channels` 16, and `warmStart: { method: "off", steps: 0, games: 200 }`. `config.py` validates each with a dotted name. A top-level `trainer` field ("lookahead" or "policy") selects the mode. `check_resume_config` adds `trainer` and the data-changing `lookahead` fields, and a checkpoint without `trainer` counts as "policy", so resuming an old run with the default config fails with a named field instead of mixing modes. The old `training.normalizeAdvantages`, `logpFloor` and `entropyWarn` fields are ignored by the lookahead mode and kept for the policy mode.
+
+**Logging.** The per-iteration JSON line adds `valueLoss`, `meanChosenValue`, `candidateCount`, `meanGameLength`, `shortGameFraction`, `whiteWinShare`, `positionsPerSecond` and `phaseTimes` with `engine` (candidate generation, `applyAction`, encoding) and `inference` (forward pass) separately, next to the existing opening share fields and the short-game warning. The log style (one JSON line per iteration, warnings as separate lines) is unchanged.
+
+**Throughput risk and the early measurement.** The Python_Engine now applies up to K candidates per game per ply, which multiplies the Engine work by K compared with one move per ply. The Afterstate_Batch has B x K entries, each needs placement, capture label propagation, a superko hash check, a Life generation and an encoding. The forward pass of the small network is cheap by comparison (3.8M multiply-adds per position, about 1.5 GFLOP for B = 64 and K = 16, a few milliseconds on a GTX 1660). The expected bottleneck is the Engine work, and the batch memory is B x K boards (for B = 128 and K = 48 about 6,000 boards, which fits in VRAM). Task 26.2 builds the afterstate generation and the bench, and task 26.3 runs it for B in {32, 64, 128} and K in {16, 32, 48}. The Throughput_Gate is `games per 4 h >= 2000` at the default width and training K, where `games per 4 h = plies per second x 14400 / meanGameLength` with an assumed length of 150 plies (the number is also printed for 241 plies, the Proliferator measurement). Decision on a failed gate: reduce K for training first (play keeps its K), then B, pick the largest grid cell that reaches 2000, change the defaults, and report to the user before the trainer is built (task 26.4 is a checkpoint with this report). Training with a smaller K than play is allowed because K is not part of the network.
+
+**Warm start (optional).** `lookahead.warmStart.method`:
+
+- `off` (default): the network starts from the initializer. Cheapest, no dependency on Evo Bot artifacts, and the seeded openings already avoid the empty-board collapse. The risk is that the first iterations play near-random games with an uninformative value.
+- `evo-outcomes`: Node plays `games` (default 200) seeded Evo-versus-Evo games with the shipped Evo artifact on the TypeScript Engine and the trainer fits the value net to the TD(lambda) targets of the chosen afterstates for `steps` steps. This gives targets that come from real play.
+- `evo-eval`: the net is fit to `tanh(score / s)` where `score` is Evo Bot's linear evaluation of the afterstate and `s` is a scale set from the data (the standard deviation of the scores). This is cheap, needs no outcomes, and the network learns to imitate a known-good evaluation, but it can only reach Evo Bot's quality and the scale is arbitrary.
+
+Trade-off: any warm start costs Node game time and pulls the early play toward Evo Bot's style, which may limit exploration of other plans, in exchange for a useful starting point. The warm start data come from Node generation under `deriveSeed`, are fit once, and the completion is recorded in the Training_Checkpoint (`warmStart: { done, steps, loss }`). The default is off, and the acceptance run is the place to try `evo-outcomes` with a small number of steps.
+
+**Compatibility and non-changes.** The policy trainer, `rlMove`, the policy-value loader path, Evo Bot, the Engine, the Arena strength bars and the artifact checks of Requirement 9 for the other kinds are unchanged. Requirement 9 criteria 2 and 9 apply with the kind sets of Requirement 25.
+
+**Files touched (summary).** `packages/learned`: `artifact/manifest.ts`, `artifact/loader.ts`, `artifact/exporter.ts`, new `net/afterstateNet.ts`, new `players/lookaheadMove.ts`, export of `evoCandidates`, `constants.ts` (limits). `packages/client/src/ai`: `learned/learnedAction.ts`, `learned/modelRegistry.ts`, `learned/modelInfo.ts`. `tools/training`: Arena agent factory, latency benchmark, finalize, golden generator (afterstate cases), README. `tools/training/rl`: the modules above, `config.py`, `config.default.json`, `train.py` dispatch, `checkpoint.py`, `export.py`.
 
 ## Data Models
 
@@ -1243,6 +1391,80 @@ Reflection for the seeded openings properties (Requirement 22): criteria 22.1 to
 
 **Validates: Requirements 22.31, 22.32**
 
+Reflection for the bounded policy loss properties (Requirement 23): criteria 23.2 and 23.3 are one normalization statement (Property 38). Criteria 23.4 to 23.6 split into the bound (Property 39) and the zero gradient of cut records (Property 40), which have different observables (a value and a gradient). Criteria 23.7 and 23.8 are one regression statement (Property 41). Criteria 23.1, 23.9, 23.10, 23.11, 23.12, 23.13, 23.14 and 23.15 are example, smoke or regression tests. Criterion 23.16 is a synthetic training test, because it is a statement about the outcome of an optimization and not about one function value. Criteria 23.17 and 23.18 are a manual measurement and a documentation task.
+
+### Property 38: Advantage normalization has zero mean and unit spread
+
+*For any* batch of Valid_Policy_Records with advantages `adv` of count `n >= 2` and population standard deviation above 1e-3, the normalized advantages have mean 0 within 1e-5 and population standard deviation 1 within 1e-4. *For any* batch whose advantages are all equal, or with a single valid record, the normalized advantages are all 0. Records that are not valid do not change the result: adding any number of invalid records leaves the normalized advantages of the valid records unchanged. With `normalizeAdvantages = false` the advantages used by the policy term equal `z - v` exactly.
+
+**Validates: Requirements 23.2, 23.3**
+
+### Property 39: The policy loss is bounded below
+
+*For any* batch (random network outputs, rewards, actions, masks, temperatures, a finite `logpFloor` at most 0, and `normalizeAdvantages` true or false), the policy loss is at least `-max_i |a_i| * |logpFloor|` over the Valid_Policy_Records, where `a_i` is the advantage used by the term, and is finite. The batch generators include logits with magnitudes up to 50, so that `logp` falls far below the floor.
+
+**Validates: Requirements 23.4, 23.6**
+
+### Property 40: Floor-cut records contribute zero gradient
+
+*For any* batch and any Floor_Cut_Record in it (negative advantage used by the term and `logp < logpFloor`), the gradient of the policy loss with respect to the logits of the batch row of that record is exactly 0. *For any* record that is not cut and has a nonzero advantage, the gradient with respect to its chosen logit has the sign of `-a_i` times the sign of `d logp / d logit`, so the move is pushed up for `a_i > 0` and down for `a_i < 0` while `logp >= logpFloor`. The logged `policyCutFraction` equals the number of cut records divided by the number of Valid_Policy_Records.
+
+**Validates: Requirements 23.5, 23.11**
+
+### Property 41: The loss equals the old formula when both options are off
+
+*For any* batch, with `normalizeAdvantages = false` and `logpFloor = -inf`, the policy loss equals `mean(-(z - v.detach()) * logp)` over the Valid_Policy_Records of the old implementation (kept as a reference function in the test file), and the total loss, the value term and the entropy term equal those of the old implementation exactly (equal bits in float32 on the CPU).
+
+**Validates: Requirements 23.7, 23.8**
+
+### Property 42: Candidate sets are equal across languages and bounded
+
+*For any* reachable state, search radius and cap, the Python Candidate_Set equals the TypeScript Candidate_Set element by element, contains at most the cap of placements, and every placement is an empty point within the radius of a stone (or the empty-board center point).
+
+**Validates: Requirements 24.1, 26.4, 29.3**
+
+### Property 43: The lookahead choice is legal and deterministic
+
+*For any* reachable state, seed and valid afterstate-value model, the Lookahead_Chooser returns an action that `applyAction` accepts, the same action on every call with the same inputs, and leaves the input state unmodified.
+
+**Validates: Requirements 24.3, 24.6, 24.10, 29.4**
+
+### Property 44: Terminal candidates are ranked like Evo Bot
+
+*For any* reachable state and network values, if a candidate wins the game the chosen action is a winning candidate, and if every candidate loses the chosen action is a losing candidate, and the chosen terminal candidate is the one that the shared `selectBest` picks for the same scores.
+
+**Validates: Requirements 24.4, 24.6, 29.5**
+
+### Property 45: A constant value network reduces the choice to the tie-break
+
+*For any* reachable state, seed and constant network value, the chosen action equals the action that `selectBest` returns for the terminal scores and the equal non-terminal scores with the same seeded random source.
+
+**Validates: Requirements 24.5, 24.6, 29.6**
+
+### Property 46: Afterstate encoding and value are equal across languages
+
+*For any* reachable state and candidate, the Python encoding of the afterstate equals the TypeScript `encodePacked` and `expandPacked` output bit for bit, and the Python network output on a fixture network equals the TypeScript output within 1e-5, and every output lies in [-1, 1].
+
+**Validates: Requirements 24.5, 24.12, 29.1, 29.2**
+
+### Property 47: TD(lambda) targets are bounded and interpolate between one-step and Monte Carlo
+
+*For any* game with chosen values and an outcome in [-1, 1] and any lambda in [0, 1], every target lies in [-1, 1], the target for lambda 1 equals the outcome from the viewpoint of the player to move in the afterstate, and the target for lambda 0 equals the negated next chosen value (the outcome at the last ply).
+
+**Validates: Requirements 26.9, 26.10, 26.20**
+
+### Property 48: The afterstate-value artifact round trips, defects are rejected, and the old kind still loads
+
+*For any* valid afterstate-value manifest and weights, serializing and parsing give an equal manifest and exporting then loading gives outputs within 1e-5, and *for any* single defect of the checks of Requirement 25 criterion 3 the loader rejects the artifact with the matching reason, and *for any* valid policy-value artifact of RL_Bot the loader still selects the policy chooser.
+
+**Validates: Requirements 25.3, 25.5, 25.6, 25.8, 25.9, 29.7**
+
+### Property 49: Lookahead self-play records are valid, independent of batch composition and reproducible
+
+*For any* seed, configuration and small batch in CPU mode, every recorded afterstate is the Engine result of a legal chosen candidate, a game played alone equals the same game played inside a batch, and two runs with the same inputs record equal afterstates and targets.
+
+**Validates: Requirements 26.3, 26.7, 26.8, 26.18**
+
 ## Error Handling
 
 | Situation | Handling |
@@ -1287,6 +1509,20 @@ Reflection for the seeded openings properties (Requirement 22): criteria 22.1 to
 | Generator output file already exists | Overwritten atomically (write to a temporary file, rename), so a failed run leaves the previous library unchanged. |
 | Resume with a library whose SHA-256 differs from the checkpoint | Exit non-zero naming both files and hashes. Checkpoint files unchanged. A checkpoint without an `openings` record counts as `enabled: false`. |
 | Degenerate data in an iteration (at least half of the games shorter than `shortGamePlies`) | A warning line with the fraction and the share. Training continues. |
+| Invalid `training.normalizeAdvantages`, `training.logpFloor` (not a number, NaN, above 0) or `training.entropyWarn` (not a number, below 0) | Exit non-zero naming the field by its dotted name. |
+| Resume of a checkpoint with a different `training.normalizeAdvantages` or `training.logpFloor`, or without these fields (written before the bounded loss) | Exit non-zero with `config field '<name>' is <current>, but the checkpoint was written with <recorded>`. Checkpoint files unchanged. The README says to start a new run in a new `--checkpoint-dir`. |
+| Mean policy entropy of an iteration below `training.entropyWarn` | A warning line with the entropy, the threshold and the iteration. Training continues. |
+| Fewer than 2 Valid_Policy_Records in a training batch | The normalized advantages are 0 and the policy term is 0. No error. |
+| Afterstate-value manifest with a bad radius, `maxCandidates`, `valuePerspective`, layer shape above the limits, or encoding version | Rejected by the loader with the matching reason, cached at once. Bob's move with a fallback report. |
+| `rl-bot` manifest with a kind other than `policy-value` or `afterstate-value`; `evo-bot` manifest with an afterstate kind | `wrong-kind`. Bob's move. |
+| Afterstate value non-finite for a candidate | That candidate is dropped. If none is left, `non-finite` and Bob's move. |
+| No legal candidate in the Candidate_Set | The chooser returns a pass. |
+| Throughput_Gate fails | `bench_lookahead` prints the failing cell and the largest passing cell and exits with status 3. Task 26.4 stops and reports to the user. |
+| Invalid `trainer` or `lookahead.*` field | `config.py` exits non-zero and names the dotted field. |
+| Resume with a different `trainer` or data-changing `lookahead` field, or a checkpoint without `trainer` under `trainer: "lookahead"` | Exit non-zero with the field, the current value and the recorded value. Files unchanged. |
+| CUDA out-of-memory during Afterstate_Batch generation | Halve `gameBatchWidth` once per occurrence, log it and continue. Startup exits naming `gameBatchWidth` or `lookahead.maxCandidates` when the memory estimate of B x K boards exceeds the limit. |
+| Warm start needs an Evo_Bot artifact that is missing or invalid | Exit non-zero naming the file, before any self-play. |
+| Warm start already recorded as done in the checkpoint | Skipped on resume. |
 
 ## Testing Strategy
 
@@ -1336,6 +1572,7 @@ Reflection for the seeded openings properties (Requirement 22): criteria 22.1 to
 - Worker independence (node-reference backend): self-play with 1 and 3 workers writes byte-equal sample files.
 - BatchNorm folding: PyTorch eval output equals the folded export evaluated in float64 within 1e-5.
 - Loss: masked occupied points and pass flag, fp32 loss under autocast.
+- Bounded policy loss (Requirement 23): Properties 38 to 41 in `rl/tests/test_bounded_loss.py` with `hypothesis` (at least 100 examples each), on a fixture network (1 block, 8 channels, board 9) with generated records (random planes, actions, flags, rewards in {-1, 0, 1}, temperatures) and a reference implementation of the old loss in the test file. Property 41 compares bits. Example tests: config validation names each new field (`training.normalizeAdvantages`, `training.logpFloor`, `training.entropyWarn`); the new defaults in `config.default.json` equal the values of Requirement 23.9; the log line of one CPU iteration contains `advMean`, `advStd`, `policyCutFraction`, `policyLossMin`, `policyBound` and `entropy`; `entropy_warning` returns a line exactly when the entropy is below the threshold; a checkpoint resume with a changed `training.logpFloor`, a changed `training.normalizeAdvantages` and a checkpoint without the fields each exit non-zero naming the field and leave the files unchanged, while a changed `training.entropyWarn` resumes. Synthetic training test (Requirement 23.16): a fixture network on a fixed set of 64 records, all with reward -1 and varied actions, 200 Adam steps at the default learning rate with the default loss. The mean entropy after the steps stays above 1.0. The threshold is calibrated on the CPU when the test is written, and the same test with `normalizeAdvantages = false` and `logpFloor = -inf` is run once as a contrast and recorded in a comment (it is asserted only if it is stable). Because the value head also learns in these steps and the advantages of an all-losing batch differ only through `v`, the test uses the real `policy_value_loss` and a real optimizer step, not a simplified loss.
 - Config validation (each invalid field named), checkpoint corruption cases (missing `DONE`, bad hash, wrong version), requirements pinned with `==`, memory estimate formula.
 - A CUDA test marked `skipif(not torch.cuda.is_available())` runs one iteration on the GPU.
 
@@ -1344,3 +1581,13 @@ Reflection for the seeded openings properties (Requirement 22): criteria 22.1 to
 **Latency and strength verification (not part of the unit suite).** After training, `npm run arena -w tools/training` runs the benchmark and the matchups on the Reference_Machine and writes `reports/<player>.json` and `.md`. `npm run finalize` then sets the flag. The load-time (2 s) and first-move (2500 ms plus budget) limits are checked by a timed script in the same package against the committed artifacts, as measurements recorded in the report, not as CI assertions that depend on hardware.
 
 **Run order for a release.** Run `npm run golden:check` and the Python conformance suite, generate the opening library with `npm run openings -w tools/training` (needed by RL Bot training only), then train Evo Bot and RL Bot (each about 4 hours, separately), export, run the Arena, run `finalize`, commit `public/models/*`, `reports/*` and fixtures. Continued training later starts from the checkpoint in `tools/training/checkpoints/`, which is not committed.
+
+**Lookahead RL Bot tests (Requirements 24 to 29).**
+- TypeScript (`packages/learned`, vitest + fast-check): Properties 43, 44 and 45 on fixture afterstate networks (constant and seeded random weights, board 9 and 19, reachable states from the existing generator), Property 48 (manifest round trip, export/load round trip, a defect table, the policy-value artifact still loading and still choosing `rlMove`), the TypeScript half of Property 42 and 46. `forwardBatch` equals the loop of single forward passes.
+- Python (`rl/tests`, pytest + hypothesis, at least 100 examples where cheap): Property 42 and 46 against the golden afterstate file and against the Node differential server, Property 47 on random games and lambda, Property 49 on CPU with a 1-block, 8-channel network on board 9.
+- Golden vectors: the generator script writes the afterstate cases (candidates, packed and expanded encodings of each afterstate, fixture network values) next to the existing golden files, and `golden:check` covers them.
+- Trainer tests (CPU, tiny network): config validation and resume refusal for `trainer` and `lookahead.*`, a one-iteration smoke test whose exported artifact loads through the TypeScript loader and plays a legal move, the log line fields, the `trainer: "policy"` path unchanged (the existing tests of the policy trainer stay green), the warm start `evo-outcomes` path on a tiny game count, and the warm start skipped on resume.
+- Throughput benchmark (not CI): `python -m tools.training.rl.bench_lookahead` prints and writes the table of Requirement 27 and the Throughput_Gate result.
+- Latency: the existing latency benchmark runs on a lookahead fixture artifact with the default network and K = 32, and on the trained artifact after training.
+- Acceptance (manual, 10 minutes on CUDA): the value loss of the first and of the last three iterations, mean chosen value, short-game fraction, white win share, positions per second, then a quick Arena of at most 20 games against Bob and at most 20 against Proliferator. The numbers are evidence of learning direction, not a statement that the strength bars are reached.
+- Not property tested: the training quality, the throughput numbers and the Arena result.

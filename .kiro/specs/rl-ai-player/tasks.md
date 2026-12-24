@@ -504,8 +504,194 @@ Tasks that train a model, run the Arena on the Reference_Machine, or commit trai
 - [x] 21. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [x] 22. Final checkpoint - Ensure all tests pass
+- [x] 22. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
+
+- [x] 23. Bounded policy loss (Requirement 23)
+  - [x] 23.1 Add the new training fields, defaults and validation
+    - `tools/training/rl/config.py`: add `training.normalizeAdvantages` (boolean, default true), `training.logpFloor` (number at most 0, `-Infinity` allowed for this field only, default `log(0.001)`) and `training.entropyWarn` (number at least 0, default 0.5), each error naming the dotted field; keep the existing `ConfigError` style
+    - `tools/training/rl/config.default.json`: add the three fields and set `iterations` 1000, `training.replayRatio` 1, `training.learningRate` 0.0003, `training.replayWindow` 20000, `openings.openingShare` 0.9, `openings.openingShareFloor` 0.5, `openings.decayIterations` 200
+    - Update existing tests that assert the old default values or the old config shape, so the existing suite still passes
+    - _Requirements: 23.1, 23.4, 23.9, 23.10_
+
+  - [x] 23.2 Implement the bounded policy term in `policy_value_loss`
+    - `tools/training/rl/train.py`: compute the advantage `z - v.detach()`, its mean and population standard deviation over the valid records, the normalization with `+ 1e-8` behind `normalizeAdvantages`, the floor with `torch.clamp(logp, min=logpFloor)` for negative advantages, and return `advMean`, `advStd`, `policyCutFraction` and `policyBound` (max absolute used advantage times the absolute floor, 0 when the floor is `-inf`) in `terms`
+    - Keep the value term, the entropy term, the masking and the temperature handling unchanged; fewer than 2 valid records gives a zero policy term and no error
+    - _Requirements: 23.2, 23.3, 23.4, 23.5, 23.6, 23.7, 23.8_
+
+  - [x] 23.3 Add the logging, the entropy warning and the resume comparison
+    - `tools/training/rl/train.py`: aggregate `advMean`, `advStd`, `policyCutFraction` (mean over the steps), `policyLossMin` and `policyBound` (largest over the steps) into the per-iteration JSON line next to `entropy` and `policyLoss`; add the pure helper `entropy_warning(entropy, threshold, iteration)` and write its line when it is not `None`
+    - Add `training.entropyWarn` to `RESUME_MAY_DIFFER`; confirm that `check_resume_config` compares `training.normalizeAdvantages` and `training.logpFloor` and that a checkpoint without them exits non-zero with a message that names the field and both values (no code change if the existing comparison already covers it)
+    - _Requirements: 23.11, 23.12, 23.13, 23.14, 23.15_
+
+  - [ ]* 23.4 Write property test for advantage normalization
+    - `tools/training/rl/tests/test_bounded_loss.py` (pytest + hypothesis, at least 100 examples), reference implementation of the old loss kept in the test file
+    - **Property 38: Advantage normalization has zero mean and unit spread**
+    - **Validates: Requirements 23.2, 23.3**
+
+  - [ ]* 23.5 Write property test for the lower bound
+    - Same file, logits up to magnitude 50, finite `logpFloor`, `normalizeAdvantages` true and false
+    - **Property 39: The policy loss is bounded below**
+    - **Validates: Requirements 23.4, 23.6**
+
+  - [ ]* 23.6 Write property test for zero gradient of cut records
+    - Same file, gradient of the policy loss with respect to the logits, and the `policyCutFraction` count
+    - **Property 40: Floor-cut records contribute zero gradient**
+    - **Validates: Requirements 23.5, 23.11**
+
+  - [ ]* 23.7 Write property test for the regression to the old formula
+    - Same file, `normalizeAdvantages` false and `logpFloor` `-inf`, bit equality of policy, value, entropy and total loss on the CPU
+    - **Property 41: The loss equals the old formula when both options are off**
+    - **Validates: Requirements 23.7, 23.8**
+
+  - [ ]* 23.8 Write unit tests for configuration, logging and resume
+    - `tools/training/rl/tests/test_bounded_config.py`: each new field named in its validation error, defaults equal Requirement 23.9, the log line of one CPU iteration contains the new fields, `entropy_warning` threshold behavior, resume refused for a changed `training.logpFloor`, a changed `training.normalizeAdvantages` and a checkpoint without the fields (files unchanged), resume allowed for a changed `training.entropyWarn`
+    - _Requirements: 23.1, 23.9, 23.10, 23.11, 23.12, 23.13, 23.14_
+
+  - [ ]* 23.9 Write the synthetic entropy test
+    - `tools/training/rl/tests/test_bounded_training.py`: fixture network, 64 all-losing records, 200 Adam steps with the real `policy_value_loss`, mean entropy stays above 1.0 (calibrate the threshold on the CPU, record the old-loss contrast in a comment)
+    - _Requirements: 23.16_
+
+  - [x] 23.10 Add the diagnostic checker and run the 10-minute CUDA acceptance check
+    - `tools/training/rl/diagnostic_check.py`: read the per-iteration log of a run, print the entropy after iteration 5, the range of `policyLoss`, the largest `policyCutFraction` and `policyLossMin >= -policyBound` per iteration, and exit non-zero when the entropy is below the threshold (default 1.0) or the bound is violated
+    - Run the diagnostic with the new defaults, `trainingBudgetSeconds` 600 and a new checkpoint directory, run the checker, and write the reported numbers into the README. The check reports numbers; reaching the strength bars is still a goal and not guaranteed
+    - _Requirements: 23.17_
+
+  - [x] 23.11 Update the README
+    - `tools/training/README.md`: "Bounded policy loss" section under "Train RL Bot" with the change, the measured numbers (policyLoss -0.4 to -100..-435, entropy about 0.1, Arena 0/50 UCT, 35% Bob, 30% Proliferator, 0/100 Evo Bot; diagnostic entropy 2.3 to 0.5 in 4 iterations, policyLoss -24; White wins 86% to 100%), how to read `advMean`, `advStd`, `policyCutFraction`, `policyLossMin`, `policyBound`, `entropy` and the entropy warning, the new defaults, the acceptance numbers from task 23.10, and that the previous `rl-bot` checkpoint cannot be resumed (start a fresh run with a new `--checkpoint-dir`)
+    - Update the defaults stated in the existing "Train RL Bot" and "Seeded openings" sections
+    - _Requirements: 23.9, 23.18_
+
+- [x] 24. Checkpoint - Ensure all tests pass
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [x] 25. Checkpoint - Ensure all tests pass
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [x] 26. Lookahead RL Bot (afterstate value player, Requirements 24 to 29)
+  - [x] 26.1 Export the Evo Bot candidate generator and add afterstate golden cases
+    - `packages/learned/src/players/evoMove.ts`: export `evoCandidates` (no behavior change) and re-export it from the package index
+    - Golden generator script: add an afterstate file with, per case, the Candidate_Set (radius, cap), the packed and expanded `enc-v1` encoding of the afterstate of every candidate, the terminal flag and result, for sizes 9 and 19, states before, at and after the life activation turn, and both colors to move; `golden:check` covers the new file
+    - _Requirements: 24.1, 29.1_
+
+  - [x] 26.2 Implement the Python afterstate generation and the value network module
+    - `tools/training/rl/afterstate.py`: `AfterstateValueNet` (stem, residual blocks, value head, tanh, no policy head, default 2 blocks x 16 channels, hidden 32, limits of 4 blocks and 32 channels), `candidate_sets(batch, radius, K)` as a tensor port of `evoCandidates` with identical order, `afterstates(batch, cands)` that applies up to B x K candidates with the Python_Engine and returns the states, a legality mask, terminal flags and results, and `encode_afterstates` using the existing Python encoder
+    - Check the candidate sets and afterstate encodings against the golden file of task 26.1
+    - _Requirements: 24.11, 24.12, 26.3, 26.4, 29.2, 29.3_
+
+  - [x] 26.3 Implement and run the throughput benchmark
+    - `tools/training/rl/bench_lookahead.py`: for B in {32, 64, 128} and K in {16, 32, 48} on the selected device, advance games from Opening_Library positions by self-play with the default network, and report plies per second, Afterstates per second, the seconds in Python_Engine work and in inference per ply, peak VRAM, and estimated games per 4 hours for 150 plies (and for 241 plies); write the table to `tools/training/reports`
+    - Evaluate the Throughput_Gate (at least 2000 games per 4 hours at the default `gameBatchWidth` and training K), name the largest passing cell of the grid or state that none passes, and exit with status 3 when the gate fails
+    - Run it on the GTX 1660 and keep the report file
+    - _Requirements: 27.1, 27.2, 27.3, 27.4, 27.5, 27.6, 27.7_
+
+  - [x] 26.4 Throughput decision gate: report to the user
+    - Write the measured table and the gate result in the final message of the task. If the gate failed, propose the reduced training K or `gameBatchWidth` (the largest passing cell), update the defaults of tasks 26.10 and 26.11 accordingly, and stop for the user's decision before task 26.11 starts
+    - _Requirements: 27.4, 27.5_
+
+  - [x] 26.5 Add the afterstate-value model kind to the shared package
+    - `packages/learned/src/artifact/manifest.ts`: `ModelKind` value `"afterstate-value"`, `AfterstateValueManifest` (encoding version, layers, `search`, `policy.passMinTurn`, `valuePerspective` "to-move-negated"), parse, validate and serialize with the checks of Requirement 25 criterion 3
+    - `artifact/loader.ts`: accepted kinds per owner (`rl-bot`: both kinds, `evo-bot`: heuristic only), a `LoadedModel` variant for the new kind, the existing size cap
+    - `artifact/exporter.ts` and `net/afterstateNet.ts`: export, and a forward pass (stem, residual blocks, value head, tanh) with `forward` and `forwardBatch`, in the same arithmetic as the policy net
+    - Keep the policy-value path and its tests unchanged
+    - _Requirements: 24.11, 24.12, 24.14, 25.1, 25.2, 25.3, 25.4, 25.5, 25.6, 25.8, 25.9_
+
+  - [x] 26.6 Implement the Lookahead_Chooser
+    - `packages/learned/src/players/lookaheadMove.ts`: candidates from `evoCandidates`, the pass rule with `passMinTurn`, `applyAction` per candidate, terminal scores, batched value evaluation, negated value scores, non-finite exclusion, `selectBest` with the seeded rng, fallback result `non-finite` when nothing is finite, a pass when no candidate is legal; defaults `maxCandidates` 32 and radius 2 for the exporter and the fixtures
+    - _Requirements: 24.1, 24.2, 24.3, 24.4, 24.5, 24.6, 24.7, 24.8, 24.9, 24.10, 24.13_
+
+  - [x] 26.7 Wire the new kind into the client
+    - `packages/client/src/ai/learned/modelRegistry.ts`, `learnedAction.ts` and `modelInfo.ts`: keep the kind with the loaded model, choose `lookaheadMove` for `afterstate-value` and the existing `rlMove` for `policy-value`, read the experimental flag and supported sizes from either kind, fallback reasons as for the other kinds
+    - _Requirements: 24.16, 25.5, 25.6, 25.7_
+
+  - [x] 26.8 Support the new kind in the Arena, the latency benchmark and finalize
+    - `tools/training/src`: the agent factory builds the lookahead agent from the manifest kind, the latency benchmark measures it (median and 95th percentile against the Latency_Budget, over-budget handling of Requirement 14.8), `finalize` accepts the kind and keeps rewriting `experimental` from the report
+    - _Requirements: 24.15, 25.7_
+
+  - [x] 26.9 Export the afterstate-value artifact from Python and check cross-language parity
+    - `tools/training/rl/export.py`: write the `afterstate-value` artifact (BatchNorm folded, Float32 weights, manifest of Requirement 25, bytes equal to the TypeScript exporter for the same network and metadata); golden generator: add a fixture network and its values on the afterstate cases; Python and TypeScript outputs agree within 1e-5
+    - _Requirements: 25.9, 25.10, 29.2_
+
+  - [x] 26.10 Add the `trainer` and `lookahead` configuration
+    - `tools/training/rl/config.py` and `config.default.json`: `trainer` ("lookahead" default, "policy"), the `lookahead` section with the defaults of the design (including `warmStart`), validation with dotted field names in the existing `ConfigError` style, `check_resume_config` comparison of `trainer` and the data-changing `lookahead` fields, a checkpoint without `trainer` counts as "policy"; update existing tests that assert the default config shape
+    - _Requirements: 26.1, 26.2, 26.13, 26.14_
+
+  - [x] 26.11 Implement lookahead self-play and TD(lambda) targets
+    - `tools/training/rl/lookahead.py`: per ply candidate sets, one Afterstate_Batch, one forward pass over the legal non-terminal afterstates, scoring, terminal rules, softmax selection with the temperature schedule, per-game RNG streams from the Seed, iteration and game index, seeded openings, recording of the chosen afterstate encoding, mover and played value, the TD(lambda) targets at game end (`lambda` 0.8, clipped to [-1, 1], `scoreArea` at `maxTurns`), and the Phase_Times split into engine and inference
+    - _Requirements: 26.3, 26.4, 26.5, 26.6, 26.7, 26.8, 26.9, 26.11, 26.18_
+
+  - [x] 26.12 Implement the Lookahead_Trainer loop
+    - `tools/training/rl/train.py` (dispatch on `trainer`) and the lookahead iteration code: replay window of afterstate records, MSE steps, Adam, the per-iteration log line with `valueLoss`, `meanChosenValue`, `candidateCount`, game length, short-game fraction and warning, `whiteWinShare`, `positionsPerSecond`, engine and inference seconds; checkpoint and resume, Training_Budget, conformance gate, OOM handling by halving `gameBatchWidth`, exit codes, export of the artifact with `experimental` true; the policy mode stays unchanged
+    - _Requirements: 26.2, 26.10, 26.11, 26.12, 26.15, 26.16, 26.17, 26.19_
+
+  - [x] 26.13 Implement the optional warm start
+    - `tools/training/rl/warmstart.py` and a Node game generator in `tools/training/src` for Evo-versus-Evo games with the shipped Evo artifact; methods "off" (default), "evo-outcomes" and "evo-eval"; seeds from `deriveSeed`; completion recorded in the checkpoint and skipped on resume; missing Evo artifact exits non-zero naming the file; logs the loss at the start and the end
+    - _Requirements: 28.1, 28.2, 28.3, 28.4, 28.5, 28.6, 28.7_
+
+  - [ ]* 26.14 Write property test for candidate equivalence
+    - TypeScript half in `packages/learned/src/players/candidates.test.ts`, Python half in `tools/training/rl/tests/test_afterstate_candidates.py` (golden file and differential states)
+    - **Property 42: Candidate sets are equal across languages and bounded**
+    - **Validates: Requirements 24.1, 26.4, 29.3**
+
+  - [ ]* 26.15 Write property test for legality and determinism of the lookahead choice
+    - `packages/learned/src/players/lookaheadMove.legal.test.ts`, fast-check, at least 100 runs
+    - **Property 43: The lookahead choice is legal and deterministic**
+    - **Validates: Requirements 24.3, 24.6, 24.10, 29.4**
+
+  - [ ]* 26.16 Write property test for terminal ranking
+    - `packages/learned/src/players/lookaheadMove.terminal.test.ts`
+    - **Property 44: Terminal candidates are ranked like Evo Bot**
+    - **Validates: Requirements 24.4, 24.6, 29.5**
+
+  - [ ]* 26.17 Write property test for the constant value network
+    - `packages/learned/src/players/lookaheadMove.constant.test.ts`
+    - **Property 45: A constant value network reduces the choice to the tie-break**
+    - **Validates: Requirements 24.5, 24.6, 29.6**
+
+  - [ ]* 26.18 Write property test for afterstate encoding and value equivalence
+    - `tools/training/rl/tests/test_afterstate_encoding.py` (pytest + hypothesis, golden vectors and differential states) and the TypeScript golden check
+    - **Property 46: Afterstate encoding and value are equal across languages**
+    - **Validates: Requirements 24.5, 24.12, 29.1, 29.2**
+
+  - [ ]* 26.19 Write property test for the TD(lambda) targets
+    - `tools/training/rl/tests/test_td_targets.py`, at least 100 examples
+    - **Property 47: TD(lambda) targets are bounded and interpolate between one-step and Monte Carlo**
+    - **Validates: Requirements 26.9, 26.10, 26.20**
+
+  - [ ]* 26.20 Write property test for the afterstate-value artifact
+    - `packages/learned/src/artifact/afterstateValue.test.ts`, fast-check, defect table of Requirement 25 criterion 3, and the policy-value artifact still loading
+    - **Property 48: The afterstate-value artifact round trips, defects are rejected, and the old kind still loads**
+    - **Validates: Requirements 25.3, 25.5, 25.6, 25.8, 25.9, 29.7**
+
+  - [ ]* 26.21 Write property test for lookahead self-play
+    - `tools/training/rl/tests/test_lookahead_selfplay.py`, CPU, board 9, 1 block x 8 channels
+    - **Property 49: Lookahead self-play records are valid, independent of batch composition and reproducible**
+    - **Validates: Requirements 26.3, 26.7, 26.8, 26.18**
+
+  - [x] 26.22 Write the loader, configuration and trainer smoke tests
+    - Loader tests for the kind `afterstate-value` (valid artifact, each defect rejected with its reason, fallback to Bob) and for the policy-value artifact of `rl-bot` still loading and choosing the policy chooser; client dispatch test with an injected afterstate model
+    - `tools/training/rl/tests/test_lookahead_config.py`: each new field named in its validation error, defaults, resume refusal and acceptance, the old `policy` trainer path unchanged
+    - `tools/training/rl/tests/test_lookahead_trainer.py`: one CPU iteration (2 games, short game limit, 1 block x 8 channels), log line fields, exported artifact loads through the TypeScript loader and plays a legal move, a warm start run on a tiny game count and skipped on resume
+    - _Requirements: 25.3, 25.4, 25.5, 25.6, 26.1, 26.2, 26.13, 26.14, 26.15, 26.17, 28.5, 29.7, 29.8_
+
+  - [x] 26.23 Run the latency benchmark for the lookahead RL Bot
+    - Run `npm run arena -w tools/training` latency mode on a lookahead artifact with the default network and 32 candidates, record the median and the 95th percentile against the 100 ms target and the 300 ms ceiling and the Reference_Machine; if over budget, apply the levers of the design (fewer candidates, 12 channels, or a recorded budget of at most 300 ms) and record the choice
+    - _Requirements: 24.13, 24.14, 24.15, 29.9_
+
+  - [x] 26.24 Run the 10-minute CUDA acceptance check and a quick Arena
+    - Train with `trainer` "lookahead" for `trainingBudgetSeconds` 600 in a new checkpoint directory (`tools/training/checkpoints/rl-bot-v3-accept`), print the value loss of the first and of the last three iterations, the mean chosen value, the short-game fraction, the white win share and the positions per second, then run a quick Arena of at most 20 games against Do Better Bob and at most 20 against Proliferator on the exported artifact; keep the numbers for the README. The numbers are evidence, not a guarantee of the strength bars
+    - _Requirements: 29.10_
+
+  - [x] 26.25 Update the README
+    - `tools/training/README.md`: "Train the lookahead RL Bot" section with the fresh checkpoint directory (for example `tools/training/checkpoints/rl-bot-v3`), the train command, install into `packages/client/public/models/rl-bot`, evaluate with the Arena, finalize; the measured numbers of the Introduction (old loss, bounded loss, white win share, Evo Bot results), the throughput table and gate result of task 26.3, the latency numbers of task 26.23 and the acceptance numbers of task 26.24; the `trainer` and `lookahead` fields; the warm start trade-off; that the old policy trainer and the shipped policy-value model remain available
+    - _Requirements: 29.11_
+
+- [x] 27. Checkpoint - Ensure all tests pass
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [x] 28. Final checkpoint - Ensure all tests pass
+  - Ensure all tests pass, ask the user if questions arise.
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for a faster MVP
@@ -515,6 +701,11 @@ Tasks that train a model, run the Arena on the Reference_Machine, or commit trai
 - Unit tests validate specific examples and edge cases
 - Default configuration values always come from the Engine `DEFAULT_CONFIG`, never a literal activation turn
 - Tasks 20 and 21 were added for requirement 22 (seeded openings); the Opening_Library itself is generated by a manual run described in the README
+- Tasks 23 to 25 were added for requirement 23 (bounded policy loss), after the first full run collapsed; completed tasks 1 to 22 are unchanged
+- Task 23.10 reports measured numbers from a 10-minute diagnostic run; it does not guarantee that the strength bars are reached
+- Tasks 26 to 28 were added for requirements 24 to 29 (lookahead RL Bot, afterstate value player); completed tasks 1 to 25 are unchanged except that the title of task 25 is now a plain checkpoint
+- Task 26.4 is a gate: it stops after the throughput measurement of task 26.3 and reports to the user before the trainer self-play loop (26.11) is built
+- Tasks 26.23 and 26.24 run measurements and report numbers; they do not guarantee that the strength bars are reached
 - Training runs, Arena runs on the Reference_Machine and committing trained artifacts are manual steps described in the README
 
 ## Task Dependency Graph
@@ -582,7 +773,31 @@ Tasks that train a model, run the Arena on the Reference_Machine, or commit trai
     { "id": 57, "tasks": ["20.12", "20.13", "20.14"] },
     { "id": 58, "tasks": ["20.15", "20.16", "20.17"] },
     { "id": 59, "tasks": ["21"] },
-    { "id": 60, "tasks": ["22"] }
+    { "id": 60, "tasks": ["22"] },
+    { "id": 61, "tasks": ["23.1"] },
+    { "id": 62, "tasks": ["23.2"] },
+    { "id": 63, "tasks": ["23.3", "23.4"] },
+    { "id": 64, "tasks": ["23.5", "23.8"] },
+    { "id": 65, "tasks": ["23.6", "23.9"] },
+    { "id": 66, "tasks": ["23.7"] },
+    { "id": 67, "tasks": ["23.10"] },
+    { "id": 68, "tasks": ["23.11"] },
+    { "id": 69, "tasks": ["24"] },
+    { "id": 70, "tasks": ["25"] },
+    { "id": 71, "tasks": ["26.1"] },
+    { "id": 72, "tasks": ["26.2", "26.5"] },
+    { "id": 73, "tasks": ["26.3"] },
+    { "id": 74, "tasks": ["26.4"] },
+    { "id": 75, "tasks": ["26.6", "26.10"] },
+    { "id": 76, "tasks": ["26.7", "26.9", "26.11"] },
+    { "id": 77, "tasks": ["26.8", "26.12"] },
+    { "id": 78, "tasks": ["26.13"] },
+    { "id": 79, "tasks": ["26.14", "26.15", "26.16", "26.17", "26.18", "26.19", "26.20", "26.21", "26.22"] },
+    { "id": 80, "tasks": ["26.23"] },
+    { "id": 81, "tasks": ["26.24"] },
+    { "id": 82, "tasks": ["26.25"] },
+    { "id": 83, "tasks": ["27"] },
+    { "id": 84, "tasks": ["28"] }
   ]
 }
 ```

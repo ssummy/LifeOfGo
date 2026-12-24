@@ -3,7 +3,14 @@ import type { LayerSpec } from './layers';
 export const MANIFEST_FORMAT_VERSION = 1;
 
 export type LearnedPlayerId = 'rl-bot' | 'evo-bot';
-export type ModelKind = 'policy-value' | 'heuristic-weights';
+export type ModelKind = 'policy-value' | 'heuristic-weights' | 'afterstate-value';
+
+/** The one supported value convention: the network scores the position for the player to move, the candidate score is the negation. */
+export const VALUE_PERSPECTIVE = 'to-move-negated';
+
+/** Bounds of the search fields of the afterstate-value kind. */
+export const AFTERSTATE_RADIUS_RANGE = [1, 4] as const;
+export const AFTERSTATE_MAX_CANDIDATES_RANGE = [1, 128] as const;
 
 /** Board sizes a manifest may list. */
 export const MANIFEST_SIZES = [9, 13, 19] as const;
@@ -44,7 +51,17 @@ export interface HeuristicManifest extends ManifestBase {
   search: { radius: number; maxCandidates: number };
 }
 
-export type ModelManifest = PolicyValueManifest | HeuristicManifest;
+export interface AfterstateValueManifest extends ManifestBase {
+  kind: 'afterstate-value';
+  encodingVersion: string;
+  /** Stem, residual blocks, value head. No policy head. */
+  layers: LayerSpec[];
+  search: { radius: number; maxCandidates: number };
+  policy: { passMinTurn: number };
+  valuePerspective: typeof VALUE_PERSPECTIVE;
+}
+
+export type ModelManifest = PolicyValueManifest | HeuristicManifest | AfterstateValueManifest;
 
 export type ManifestParseResult =
   | { ok: true; manifest: ModelManifest }
@@ -150,12 +167,16 @@ function parseValue(raw: unknown): ModelManifest {
     throw new ManifestError('format-version', `unsupported formatVersion ${JSON.stringify(o.formatVersion)}`);
   }
   const kind = o.kind;
-  if (kind !== 'policy-value' && kind !== 'heuristic-weights') return bad('manifest.kind is unknown');
+  if (kind !== 'policy-value' && kind !== 'heuristic-weights' && kind !== 'afterstate-value') {
+    return bad('manifest.kind is unknown');
+  }
   exactKeys(
     o,
     kind === 'policy-value'
       ? [...BASE_KEYS, 'encodingVersion', 'layers', 'policy']
-      : [...BASE_KEYS, 'featureSetVersion', 'weightCount', 'search'],
+      : kind === 'afterstate-value'
+        ? [...BASE_KEYS, 'encodingVersion', 'layers', 'search', 'policy', 'valuePerspective']
+        : [...BASE_KEYS, 'featureSetVersion', 'weightCount', 'search'],
     'manifest',
   );
 
@@ -222,6 +243,28 @@ function parseValue(raw: unknown): ModelManifest {
 
   const search = asObject(o.search, 'manifest.search');
   exactKeys(search, ['radius', 'maxCandidates'], 'manifest.search');
+  if (kind === 'afterstate-value') {
+    const layersRaw = o.layers;
+    if (!Array.isArray(layersRaw)) return bad('manifest.layers must be an array');
+    const policy = asObject(o.policy, 'manifest.policy');
+    exactKeys(policy, ['passMinTurn'], 'manifest.policy');
+    if (o.valuePerspective !== VALUE_PERSPECTIVE) bad(`manifest.valuePerspective must be ${VALUE_PERSPECTIVE}`);
+    const [rMin, rMax] = AFTERSTATE_RADIUS_RANGE;
+    const [cMin, cMax] = AFTERSTATE_MAX_CANDIDATES_RANGE;
+    const radius = int(search, 'radius', 'manifest.search', rMin);
+    const maxCandidates = int(search, 'maxCandidates', 'manifest.search', cMin);
+    if (radius > rMax) bad(`manifest.search.radius must be in ${rMin}..${rMax}`);
+    if (maxCandidates > cMax) bad(`manifest.search.maxCandidates must be in ${cMin}..${cMax}`);
+    return {
+      ...base,
+      kind,
+      encodingVersion: str(o, 'encodingVersion', 'manifest'),
+      layers: layersRaw.map((l, i) => parseLayer(l, `manifest.layers[${i}]`)),
+      search: { radius, maxCandidates },
+      policy: { passMinTurn: int(policy, 'passMinTurn', 'manifest.policy', 0) },
+      valuePerspective: VALUE_PERSPECTIVE,
+    };
+  }
   return {
     ...base,
     kind,
@@ -310,6 +353,14 @@ export function serializeManifest(m: ModelManifest): string {
           layers: m.layers.map(orderedLayer),
           policy: { passMinTurn: m.policy.passMinTurn },
         }
+      : m.kind === 'afterstate-value'
+        ? {
+            encodingVersion: m.encodingVersion,
+            layers: m.layers.map(orderedLayer),
+            search: { radius: m.search.radius, maxCandidates: m.search.maxCandidates },
+            policy: { passMinTurn: m.policy.passMinTurn },
+            valuePerspective: m.valuePerspective,
+          }
       : {
           featureSetVersion: m.featureSetVersion,
           weightCount: m.weightCount,

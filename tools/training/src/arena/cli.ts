@@ -16,7 +16,7 @@ import { pathToFileURL } from 'node:url';
 import { DEFAULT_CONFIG } from '@go-life/engine';
 import type { GameConfig } from '@go-life/engine';
 import { fsSource, loadArtifact, SIZE_CAP_BYTES } from '@go-life/learned';
-import { DEFAULT_MODELS_DIR, DEFAULT_UCT_BUDGET_MS, createAgent, uctSpec } from './agents';
+import { DEFAULT_MODELS_DIR, DEFAULT_UCT_BUDGET_MS, createAgent, learnedKinds, uctSpec } from './agents';
 import type { LearnedId } from './bars';
 import { runLatencyBenchmark, referenceMachine } from './latency';
 import { DEFAULT_ARENA_MAX_TURNS, playMatchGame } from './match';
@@ -151,7 +151,7 @@ export async function runArena(o: ArenaOptions, log: (line: string) => void = co
   for (const player of o.players) {
     const loaded = await loadArtifact(fsSource(join(o.modelsDir, player)), {
       player,
-      kind: player === 'rl-bot' ? 'policy-value' : 'heuristic-weights',
+      kind: learnedKinds(player),
       sizeCapBytes: SIZE_CAP_BYTES[player],
     });
     if (!loaded.ok) throw new Error(`cannot load ${player}: ${loaded.reason} (${loaded.detail})`);

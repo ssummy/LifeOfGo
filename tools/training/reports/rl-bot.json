@@ -1,11 +1,11 @@
 {
   "formatVersion": 1,
   "player": "rl-bot",
-  "modelSha256": "9330b506b9ac4fb9fe047ad5bf5b89f69f43d3dddb864fce174320c44606115f",
+  "modelSha256": "780186118ad6e9f09c0456056d1ad7677d6ec6d80dd316af43771113b4331c60",
   "progress": {
     "unit": "iteration",
-    "count": 100,
-    "trainingSeconds": 4323.625
+    "count": 262,
+    "trainingSeconds": 14407.344
   },
   "referenceMachine": {
     "cpu": "AMD Ryzen 7 5800X 8-Core Processor",
@@ -21,25 +21,25 @@
   "latency": {
     "player": "rl-bot",
     "samples": 600,
-    "medianMs": 18.351750000030734,
-    "p95Ms": 19.978125000046564,
-    "budgetMs": 100,
+    "medianMs": 98.00999999999476,
+    "p95Ms": 109.19713499999487,
+    "budgetMs": 150,
     "overBudget": false,
     "byPhase": {
       "early": {
         "samples": 200,
-        "medianMs": 18.57904999994207,
-        "p95Ms": 20.030365000065647
+        "medianMs": 87.42685000001802,
+        "p95Ms": 96.45168999999878
       },
       "middle": {
         "samples": 200,
-        "medianMs": 18.549950000015087,
-        "p95Ms": 20.62653999990434
+        "medianMs": 100.89669999998296,
+        "p95Ms": 110.79211000001376
       },
       "late": {
         "samples": 200,
-        "medianMs": 17.820400000025984,
-        "p95Ms": 18.36511000007158
+        "medianMs": 98.85980000000563,
+        "p95Ms": 110.86156999998636
       }
     }
   },
@@ -49,110 +49,79 @@
       "opponentId": "uct-mcts",
       "uctBudgetMs": 3000,
       "games": 50,
-      "wins": 0,
-      "losses": 50,
+      "wins": 46,
+      "losses": 4,
       "draws": 0,
-      "winRate": 0,
+      "winRate": 0.92,
       "ci95": [
-        6.938893903907228e-18,
-        0.07134759913335872
+        0.8116175308165717,
+        0.968450485911407
       ],
-      "truncated": 32,
-      "wallClockSeconds": 4502.219,
+      "truncated": 6,
+      "wallClockSeconds": 1068.513,
       "minBar": 0.25,
       "targetBar": 0.4,
-      "meetsMin": false,
-      "meetsTarget": false
+      "meetsMin": true,
+      "meetsTarget": true
     },
     {
       "opponent": "do-better-bob",
       "opponentId": "do-better-bob",
       "games": 100,
-      "wins": 35,
-      "losses": 65,
+      "wins": 98,
+      "losses": 2,
       "draws": 0,
-      "winRate": 0.35,
+      "winRate": 0.98,
       "ci95": [
-        0.26364248243097527,
-        0.44745556703112027
+        0.929988209271456,
+        0.9944980324498376
       ],
-      "truncated": 28,
-      "wallClockSeconds": 33.689,
+      "truncated": 1,
+      "wallClockSeconds": 49.428,
       "minBar": 0.5,
       "targetBar": 0.55,
-      "meetsMin": false,
-      "meetsTarget": false
+      "meetsMin": true,
+      "meetsTarget": true
     },
     {
       "opponent": "proliferator",
       "opponentId": "proliferator",
       "games": 100,
-      "wins": 30,
-      "losses": 70,
+      "wins": 100,
+      "losses": 0,
       "draws": 0,
-      "winRate": 0.3,
+      "winRate": 1,
       "ci95": [
-        0.2189488529493276,
-        0.3958485463334666
+        0.9630065017930143,
+        1
       ],
-      "truncated": 42,
-      "wallClockSeconds": 43.656,
+      "truncated": 20,
+      "wallClockSeconds": 112.644,
       "minBar": 0.5,
       "targetBar": 0.55,
-      "meetsMin": false,
-      "meetsTarget": false
+      "meetsMin": true,
+      "meetsTarget": true
     },
     {
       "opponent": "evo-bot",
       "opponentId": "evo-bot",
       "games": 100,
-      "wins": 0,
-      "losses": 100,
+      "wins": 99,
+      "losses": 1,
       "draws": 0,
-      "winRate": 0,
+      "winRate": 0.99,
       "ci95": [
-        3.469446951953614e-18,
-        0.03699349820698568
+        0.9455138038212946,
+        0.9982325679358593
       ],
-      "truncated": 100,
-      "wallClockSeconds": 157.044,
+      "truncated": 11,
+      "wallClockSeconds": 145.139,
       "minBar": null,
       "targetBar": null,
       "meetsMin": null,
       "meetsTarget": null
     }
   ],
-  "missed": [
-    {
-      "opponent": "uct-mcts@3000",
-      "games": 50,
-      "winRate": 0,
-      "ci95": [
-        6.938893903907228e-18,
-        0.07134759913335872
-      ],
-      "minBar": 0.25
-    },
-    {
-      "opponent": "do-better-bob",
-      "games": 100,
-      "winRate": 0.35,
-      "ci95": [
-        0.26364248243097527,
-        0.44745556703112027
-      ],
-      "minBar": 0.5
-    },
-    {
-      "opponent": "proliferator",
-      "games": 100,
-      "winRate": 0.3,
-      "ci95": [
-        0.2189488529493276,
-        0.3958485463334666
-      ],
-      "minBar": 0.5
-    }
-  ],
-  "totalWallClockSeconds": 4736.608
+  "missed": [],
+  "totalWallClockSeconds": 1375.7239999999997
 }

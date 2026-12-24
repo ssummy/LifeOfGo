@@ -44,7 +44,7 @@ export interface OpeningVector {
 const boardString = (b: Uint8Array): string => Array.from(b).join('');
 
 /** Plays `ply` Proliferator moves (seeded) on a fresh game. */
-function proliferatorPrefix(size: 9 | 19, seed: number, ply: number): number[] {
+export function proliferatorPrefix(size: 9 | 19, seed: number, ply: number): number[] {
   let state = newGame(libraryGameConfig(size));
   const moves: number[] = [];
   while (moves.length < ply) {

@@ -16,3 +16,5 @@ export * from './net/policyValueNet';
 export * from './players/rlMove';
 export * from './players/evoMove';
 export * from './samples';
+export * from './net/afterstateNet';
+export * from './players/lookaheadMove';

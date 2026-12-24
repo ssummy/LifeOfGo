@@ -1,0 +1,256 @@
+{
+  "device": "cuda",
+  "deviceName": "NVIDIA GeForce GTX 1660",
+  "network": "AfterstateValueNet 2 blocks x 16 channels, hidden 32",
+  "steps": 30,
+  "plyRange": [
+    20,
+    120
+  ],
+  "meanTurnRange": [
+    76,
+    82
+  ],
+  "torch": "2.5.1+cu121",
+  "cells": [
+    {
+      "B": 32,
+      "K": 16,
+      "steps": 30,
+      "wallSeconds": 2.2207346000068355,
+      "gamePlies": 748,
+      "meanTurn": 77.07486631016043,
+      "pliesPerSecond": 336.82548108076384,
+      "afterstatesPerSecond": 5678.751526616996,
+      "evaluatedPerSecond": 5464.408038656509,
+      "engineSecondsPerStep": 0.06984388000031079,
+      "inferenceSecondsPerStep": 0.0041086633350156864,
+      "enginePerGamePly": 0.0028012251337023045,
+      "inferencePerGamePly": 0.000164785962634319,
+      "engineShare": 0.9444418927367301,
+      "peakVramMiB": 66.0205078125,
+      "gamesPer4h": {
+        "150": 32335.24618375333,
+        "241": 20125.671898601657
+      }
+    },
+    {
+      "B": 32,
+      "K": 32,
+      "steps": 30,
+      "wallSeconds": 3.2022127999953227,
+      "gamePlies": 746,
+      "meanTurn": 82.15951742627345,
+      "pliesPerSecond": 232.9639054597151,
+      "afterstatesPerSecond": 7565.393530384797,
+      "evaluatedPerSecond": 7391.45131142895,
+      "engineSecondsPerStep": 0.09956362333371847,
+      "inferenceSecondsPerStep": 0.007097626665684705,
+      "enginePerGamePly": 0.004003899061677686,
+      "inferencePerGamePly": 0.00028542734580501493,
+      "engineShare": 0.9334563708401653,
+      "peakVramMiB": 117.4970703125,
+      "gamesPer4h": {
+        "150": 22364.53492413265,
+        "241": 13919.835015020322
+      }
+    },
+    {
+      "B": 32,
+      "K": 48,
+      "steps": 30,
+      "wallSeconds": 3.873426500009373,
+      "gamePlies": 796,
+      "meanTurn": 80.63442211055276,
+      "pliesPerSecond": 205.502802234165,
+      "afterstatesPerSecond": 9825.925443507938,
+      "evaluatedPerSecond": 9663.536922647021,
+      "engineSecondsPerStep": 0.11844841333513614,
+      "inferenceSecondsPerStep": 0.010567356665463497,
+      "enginePerGamePly": 0.0044641361809724675,
+      "inferencePerGamePly": 0.0003982672110099308,
+      "engineShare": 0.9180925195004116,
+      "peakVramMiB": 172.21875,
+      "gamesPer4h": {
+        "150": 19728.269014479836,
+        "241": 12279.005610672099
+      }
+    },
+    {
+      "B": 64,
+      "K": 16,
+      "steps": 30,
+      "wallSeconds": 3.485081100006937,
+      "gamePlies": 1535,
+      "meanTurn": 75.5628664495114,
+      "pliesPerSecond": 440.44886071573615,
+      "afterstatesPerSecond": 7418.765663716846,
+      "evaluatedPerSecond": 7141.8711030714485,
+      "engineSecondsPerStep": 0.10877805666483861,
+      "inferenceSecondsPerStep": 0.007298033333790954,
+      "enginePerGamePly": 0.002125955504850266,
+      "inferencePerGamePly": 0.00014263257329884602,
+      "engineShare": 0.9371271608659706,
+      "peakVramMiB": 117.93359375,
+      "gamesPer4h": {
+        "150": 42283.09062871067,
+        "241": 26317.276324923652
+      }
+    },
+    {
+      "B": 64,
+      "K": 32,
+      "steps": 30,
+      "wallSeconds": 5.68945530000201,
+      "gamePlies": 1554,
+      "meanTurn": 77.28828828828829,
+      "pliesPerSecond": 273.13686777703504,
+      "afterstatesPerSecond": 8922.822541550167,
+      "evaluatedPerSecond": 8729.130888853711,
+      "engineSecondsPerStep": 0.17585107666770153,
+      "inferenceSecondsPerStep": 0.013684380001116854,
+      "enginePerGamePly": 0.0033948084298784076,
+      "inferencePerGamePly": 0.000264177220098781,
+      "engineShare": 0.9278004219282937,
+      "peakVramMiB": 228.60986328125,
+      "gamesPer4h": {
+        "150": 26221.139306595363,
+        "241": 16320.211186677612
+      }
+    },
+    {
+      "B": 64,
+      "K": 48,
+      "steps": 30,
+      "wallSeconds": 7.75927419999789,
+      "gamePlies": 1578,
+      "meanTurn": 77.50190114068441,
+      "pliesPerSecond": 203.36953680544363,
+      "afterstatesPerSecond": 9747.818939047233,
+      "evaluatedPerSecond": 9592.005396589831,
+      "engineSecondsPerStep": 0.23828451666825762,
+      "inferenceSecondsPerStep": 0.020240476668307868,
+      "enginePerGamePly": 0.004530123891031514,
+      "inferencePerGamePly": 0.0003847999366598454,
+      "engineShare": 0.9217078534377625,
+      "peakVramMiB": 334.19091796875,
+      "gamesPer4h": {
+        "150": 19523.47553332259,
+        "241": 12151.540788375056
+      }
+    },
+    {
+      "B": 128,
+      "K": 16,
+      "steps": 30,
+      "wallSeconds": 6.102651299996069,
+      "gamePlies": 2945,
+      "meanTurn": 78.44346349745331,
+      "pliesPerSecond": 482.57713823529406,
+      "afterstatesPerSecond": 8130.072907824827,
+      "evaluatedPerSecond": 7830.039379774293,
+      "engineSecondsPerStep": 0.190104519999295,
+      "inferenceSecondsPerStep": 0.01321418333488206,
+      "enginePerGamePly": 0.001936548590824737,
+      "inferencePerGamePly": 0.00013460967743513135,
+      "engineShare": 0.9350075368464107,
+      "peakVramMiB": 229.841796875,
+      "gamesPer4h": {
+        "150": 46327.40527058823,
+        "241": 28834.484608249935
+      }
+    },
+    {
+      "B": 128,
+      "K": 32,
+      "steps": 30,
+      "wallSeconds": 11.432713300004252,
+      "gamePlies": 3196,
+      "meanTurn": 81.07352941176471,
+      "pliesPerSecond": 279.5486877116748,
+      "afterstatesPerSecond": 9142.711555616559,
+      "evaluatedPerSecond": 8961.214832524654,
+      "engineSecondsPerStep": 0.3534157999985231,
+      "inferenceSecondsPerStep": 0.027531139998851966,
+      "enginePerGamePly": 0.00331741989986098,
+      "inferencePerGamePly": 0.0002584274718290234,
+      "engineShare": 0.9277297253023172,
+      "peakVramMiB": 449.12939453125,
+      "gamesPer4h": {
+        "150": 26836.67402032078,
+        "241": 16703.324079037833
+      }
+    },
+    {
+      "B": 128,
+      "K": 48,
+      "steps": 30,
+      "wallSeconds": 17.155807700008154,
+      "gamePlies": 3353,
+      "meanTurn": 81.64121682075753,
+      "pliesPerSecond": 195.44401864555795,
+      "afterstatesPerSecond": 9405.153218167823,
+      "evaluatedPerSecond": 9268.523101941999,
+      "engineSecondsPerStep": 0.5295688099999097,
+      "inferenceSecondsPerStep": 0.04214636333393476,
+      "enginePerGamePly": 0.004738164121681268,
+      "inferencePerGamePly": 0.00037709242469968475,
+      "engineShare": 0.9262808382569828,
+      "peakVramMiB": 661.09912109375,
+      "gamesPer4h": {
+        "150": 18762.62578997356,
+        "241": 11677.982856830018
+      }
+    }
+  ],
+  "gate": {
+    "B": 64,
+    "K": 16,
+    "minGames": 2000,
+    "games4h150": 42283.09062871067,
+    "games4h241": 26317.276324923652,
+    "passed": true,
+    "largestPassing": {
+      "B": 128,
+      "K": 48
+    },
+    "passingCells": [
+      {
+        "B": 32,
+        "K": 16
+      },
+      {
+        "B": 32,
+        "K": 32
+      },
+      {
+        "B": 32,
+        "K": 48
+      },
+      {
+        "B": 64,
+        "K": 16
+      },
+      {
+        "B": 64,
+        "K": 32
+      },
+      {
+        "B": 64,
+        "K": 48
+      },
+      {
+        "B": 128,
+        "K": 16
+      },
+      {
+        "B": 128,
+        "K": 32
+      },
+      {
+        "B": 128,
+        "K": 48
+      }
+    ]
+  }
+}

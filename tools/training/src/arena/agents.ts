@@ -10,13 +10,22 @@ import type { Action, GameState } from '@go-life/engine';
 import {
   Mulberry32,
   SIZE_CAP_BYTES,
+  buildAfterstateValueModel,
   buildPolicyValueModel,
   chooseEvoMove,
+  chooseLookaheadMove,
   chooseRlMove,
   fsSource,
   loadArtifact,
 } from '@go-life/learned';
-import type { HeuristicManifest, LearnedPlayerId, MoveResult, PolicyValueManifest } from '@go-life/learned';
+import type {
+  AfterstateValueManifest,
+  HeuristicManifest,
+  LearnedPlayerId,
+  ModelKind,
+  MoveResult,
+  PolicyValueManifest,
+} from '@go-life/learned';
 import { bobBestAction } from '../../../../packages/client/src/ai/bob';
 import { proliferatorBestAction } from '../../../../packages/client/src/ai/proliferator';
 import { createRng, searchBestAction } from '../../../../packages/client/src/ai/search';
@@ -80,16 +89,29 @@ function actionOf(player: LearnedPlayerId, res: MoveResult): Action {
   return res.action;
 }
 
+/** Model kinds an owner may ship: rl-bot accepts both RL kinds, evo-bot only heuristic weights. */
+export function learnedKinds(player: LearnedPlayerId): readonly ModelKind[] {
+  return player === 'rl-bot' ? ['policy-value', 'afterstate-value'] : ['heuristic-weights'];
+}
+
 /** Loads a learned player's artifact through the shared loader and returns its agent. Rejects on any load failure. */
 async function createLearnedAgent(player: LearnedPlayerId, modelsDir: string): Promise<Agent> {
   const dir = join(modelsDir, player);
   const res = await loadArtifact(fsSource(dir), {
     player,
-    kind: player === 'rl-bot' ? 'policy-value' : 'heuristic-weights',
+    kind: learnedKinds(player),
     sizeCapBytes: SIZE_CAP_BYTES[player],
   });
   if (!res.ok) throw new Error(`cannot load ${player} from ${dir}: ${res.reason} (${res.detail})`);
   const { manifest, weights } = res.model;
+  if (manifest.kind === 'afterstate-value') {
+    const m: AfterstateValueManifest = manifest;
+    const net = buildAfterstateValueModel(m, weights);
+    return (state, seed) => {
+      checkSize(player, m.supportedSizes, state);
+      return actionOf(player, chooseLookaheadMove(state, net, m, new Mulberry32(seed)));
+    };
+  }
   if (manifest.kind === 'policy-value') {
     const m: PolicyValueManifest = manifest;
     const net = buildPolicyValueModel(m, weights);
@@ -98,7 +120,7 @@ async function createLearnedAgent(player: LearnedPlayerId, modelsDir: string): P
       return actionOf(player, chooseRlMove(state, net, m, new Mulberry32(seed)));
     };
   }
-  const m: HeuristicManifest = manifest;
+  const m: HeuristicManifest = manifest as HeuristicManifest;
   return (state, seed) => {
     checkSize(player, m.supportedSizes, state);
     return actionOf(player, chooseEvoMove(state, weights, m, new Mulberry32(seed)));

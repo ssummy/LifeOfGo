@@ -48,6 +48,26 @@ export function makeFixtureNetwork(opts: FixtureNetworkOptions): FixtureNetwork 
   return { layers, weights: Float32Array.from(parts) };
 }
 
+/** Afterstate-value architecture: stem, residual blocks and a value head, no policy head. */
+export function fixtureAfterstateLayers(blocks: number, channels: number, hidden = 16): LayerSpec[] {
+  return fixtureLayers(blocks, channels, hidden).filter((l) => l.kind !== 'policy-head');
+}
+
+/** Seeded afterstate-value network weights in `tensorSpecs` order. */
+export function makeFixtureAfterstateNetwork(opts: FixtureNetworkOptions): FixtureNetwork {
+  const layers = fixtureAfterstateLayers(opts.blocks, opts.channels, opts.hidden);
+  const rng = new Mulberry32(deriveSeed(opts.seed, opts.blocks, opts.channels, opts.hidden ?? 16, 0x6166));
+  const parts: number[] = [];
+  for (const layer of layers) {
+    for (const t of tensorSpecs(layer)) {
+      const s = scaleFor(t.name, t.shape);
+      const n = tensorSize(t);
+      for (let i = 0; i < n; i++) parts.push((rng.next() * 2 - 1) * s);
+    }
+  }
+  return { layers, weights: Float32Array.from(parts) };
+}
+
 /** Seeded Weight_Vector of length L (20 to 50) with entries in [-1, 1]. */
 export function makeFixtureWeights(opts: { L: number; seed: number }): Float32Array {
   const rng = new Mulberry32(deriveSeed(opts.seed, opts.L, 0x65766f));

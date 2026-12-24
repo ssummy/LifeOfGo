@@ -2,9 +2,13 @@ import { applyAction, boardSize } from '@go-life/engine';
 import type { Action, GameState } from '@go-life/engine';
 import {
   Mulberry32,
+  buildAfterstateValueModel,
   buildPolicyValueModel,
   chooseEvoMove,
+  chooseLookaheadMove,
   chooseRlMove,
+  type AfterstateValueManifest,
+  type AfterstateValueModel,
   type HeuristicManifest,
   type LoadedModel,
   type MoveResult,
@@ -39,8 +43,9 @@ export interface LearnedDeps {
 }
 
 const networks = new WeakMap<Float32Array, PolicyValueModel>();
+const afterstateNetworks = new WeakMap<Float32Array, AfterstateValueModel>();
 
-/** Network for a loaded RL Bot model, built once per weights buffer. */
+/** Network for a loaded policy-value RL Bot model, built once per weights buffer. */
 function networkFor(manifest: PolicyValueManifest, weights: Float32Array): PolicyValueModel {
   let net = networks.get(weights);
   if (!net) {
@@ -50,13 +55,28 @@ function networkFor(manifest: PolicyValueManifest, weights: Float32Array): Polic
   return net;
 }
 
+/** Network for a loaded afterstate-value RL Bot model, built once per weights buffer. */
+function afterstateNetworkFor(manifest: AfterstateValueManifest, weights: Float32Array): AfterstateValueModel {
+  let net = afterstateNetworks.get(weights);
+  if (!net) {
+    net = buildAfterstateValueModel(manifest, weights);
+    afterstateNetworks.set(weights, net);
+  }
+  return net;
+}
+
 /** Runs the real inference code for the player. Throws on any internal error. */
 export const defaultChooser: LearnedChooser = (player, state, model, seed) => {
   const rng = new Mulberry32(seed);
   let res: MoveResult;
   if (player === 'rl-bot') {
-    const manifest = model.manifest as PolicyValueManifest;
-    res = chooseRlMove(state, networkFor(manifest, model.weights), manifest, rng);
+    if (model.manifest.kind === 'afterstate-value') {
+      const manifest = model.manifest;
+      res = chooseLookaheadMove(state, afterstateNetworkFor(manifest, model.weights), manifest, rng);
+    } else {
+      const manifest = model.manifest as PolicyValueManifest;
+      res = chooseRlMove(state, networkFor(manifest, model.weights), manifest, rng);
+    }
   } else {
     res = chooseEvoMove(state, model.weights, model.manifest as HeuristicManifest, rng);
   }
