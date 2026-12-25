@@ -14,7 +14,7 @@ import {
   statusText,
   type Layout,
 } from './layout';
-import { previewLife } from './preview';
+import { previewLife, previewTurn } from './preview';
 
 export interface RendererHandlers {
   /** Hover moved to a point, or left the grid. */
@@ -278,9 +278,15 @@ export class Renderer {
     ctx.globalAlpha = 1;
   }
 
+  /**
+   * Preview overlay: faint stones are born and red crosses die in the next Life step, dashed
+   * orange rings mark groups in atari, and purple squares mark stones the Go capture after the
+   * Life step would remove.
+   */
   private drawPreview(board: Uint8Array, size: number): void {
     const { ctx, layout } = this;
-    const { born, dying } = previewLife(board);
+    const turn = this.state ? previewTurn(this.state) : { ...previewLife(board), atari: [], capturedAfterLife: [] };
+    const { born, dying } = turn;
     const next = lifeGeneration(board);
     for (const p of born) {
       const c = next[p];
@@ -299,6 +305,24 @@ export class Renderer {
       ctx.moveTo(x + d, y - d);
       ctx.lineTo(x - d, y + d);
       ctx.stroke();
+    }
+    ctx.save();
+    ctx.strokeStyle = '#e07000';
+    ctx.lineWidth = Math.max(2, layout.cell * 0.07);
+    ctx.setLineDash([Math.max(3, layout.cell * 0.12), Math.max(2, layout.cell * 0.08)]);
+    for (const p of turn.atari) {
+      const { x, y } = pointToPixel(layout, size, p);
+      ctx.beginPath();
+      ctx.arc(x, y, layout.cell * 0.46, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle = '#8a2be2';
+    ctx.lineWidth = Math.max(2, layout.cell * 0.07);
+    for (const p of turn.capturedAfterLife) {
+      const { x, y } = pointToPixel(layout, size, p);
+      const h = layout.cell * 0.3;
+      ctx.strokeRect(x - h, y - h, h * 2, h * 2);
     }
   }
 

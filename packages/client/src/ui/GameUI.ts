@@ -116,6 +116,7 @@ const STYLE = `
 .gl-result th,.gl-result td{padding:2px 8px;text-align:right}
 .gl-result th:first-child,.gl-result td:first-child{text-align:left}
 .share-link-fallback{width:100%}
+.gl-preview-legend{margin:0;padding-left:1.2em;font-size:.85em;color:#444}
 `;
 
 const FIELDS: ReadonlyArray<{
@@ -420,10 +421,25 @@ export function createGameUI(container: HTMLElement, callbacks: UICallbacks, opt
   // ---- toggles ----
   const previewBox = make('input', { type: 'checkbox', checked: options.initialPreview ?? false });
   const motionBox = make('input', { type: 'checkbox', checked: options.initialReducedMotion ?? false });
-  previewBox.addEventListener('change', () => callbacks.onPreviewChange(previewBox.checked));
+  const previewLegend = make('ul', { className: 'gl-preview-legend' });
+  previewLegend.setAttribute('aria-label', 'Preview markers');
+  for (const text of [
+    'Faint stone: born in the next Life step',
+    'Red cross: dies in the next Life step',
+    'Dashed orange ring: group in atari (one liberty left)',
+    'Purple square: captured by Go rules after the Life step',
+  ]) {
+    previewLegend.append(make('li', { textContent: text }));
+  }
+  previewLegend.hidden = !previewBox.checked;
+  previewBox.addEventListener('change', () => {
+    previewLegend.hidden = !previewBox.checked;
+    callbacks.onPreviewChange(previewBox.checked);
+  });
   motionBox.addEventListener('change', () => callbacks.onReducedMotionChange(motionBox.checked));
   side.append(
-    make('div', {}, make('label', {}, previewBox, ' Preview next Life step'), make('label', {}, motionBox, ' Reduce motion')),
+    make('div', {}, make('label', {}, previewBox, ' Preview next turn'), make('label', {}, motionBox, ' Reduce motion')),
+    previewLegend,
   );
 
   // ---- room display ----
